@@ -534,7 +534,7 @@ function calc(mark){
   comps.forEach(d=>{let p=0;const ne=NS&&NS.m.get(d.id);if(ne){const fx=ne.v/SUP.v;p=ne.p;if(LOADS[d.type]&&fx<.4){p=0;if(mark)d.low=1}else if(LOADS[d.type]&&fx<.9&&mark)d.low=1;if(d.type=='sock'&&mark)d.hot=1}else if(LOADS[d.type]&&!d.s.dead&&lo(d,'A','B')){p=LOADS[d.type];
     if(fv>1.4){p=0;if(mark){d.s.dead=1;log('⚠ '+TY[d.type].n+' burned out – '+Math.round(o.V)+' V on a '+SUP.v+' V load');if(typeof WHYSET=='function')WHYSET(d.id,'err','Burned out: it is built for '+SUP.v+' V but got '+Math.round(o.V)+' V'+(o.ll?' (it was wired between two phases)':'')+'. Use Repair, and fix the wiring first.')}}
     else if(fv<.4){p=0;if(mark)d.low=1}else if(fv<.9&&mark)d.low=1}
-   if(d.type=='sock'&&!ne&&lo(d,'L','N')){if(mark)d.hot=1;if(d.s.plug)p=(fv>1.4||fv<.4)?0:1200}
+   if(d.type=='sock'&&!ne&&lo(d,'L','N')){if(mark)d.hot=1;if(d.s.plug&&d.s.on!==0)p=(fv>1.4||fv<.4)?0:1200}
    if(p){o.P+=p;PL.push([d.id,p,ne?ne.v:o.V,0,0,ne?SUP.v:0]);if(mark&&LOADS[d.type])d.lit=1}})});
  if(s3){const ph=out.filter(o=>o.ph),pn=ph.map(o=>o.nL);
   comps.forEach(d=>{if(d.type!='motor3'||d.s.dead)return;const n=['U','V','W'].map(k=>f(d.id+':'+k)),ok=n.every(x=>pn.includes(x))&&new Set(n).size==3&&!ph.some(o=>o.short);
@@ -1312,6 +1312,7 @@ function noPower(c){if(comps.some(x=>['tup','tdn'].includes(x.type)))return null
  if(a==b)return{sev:'warn',t:'No power: both its terminals are on the same wire, so no current flows through it.'};
  return null}
 function whyNow(c){const w=WHY[c.id];if(w&&whyValid(c))return w;
+ if(c.type=='sock'&&c.s.plug&&c.s.on===0)return{sev:'info',t:'The plugged-in appliance has no power: the socket’s own switch is OFF. Tap the rocker switch to turn it ON.'};
  if(c.s.dead&&LOADS[c.type])return{sev:'err',t:'Not working: it is broken (open circuit). Use Repair to fix it.'};
  if(PROTT.has(c.type)&&protOff(c)&&c.type!='db')return{sev:'info',t:'Switched off. Turn it ON to restore the power.'};
  if(running&&c.type=='motor3'&&c.low)return{sev:'err',t:'Not running: only some of the 3 phases reach it. Check that L1, L2 and L3 are all connected.'};
@@ -1332,7 +1333,7 @@ function netSolve(f,out,s3,mark){
  if(!PRO||s3||out.length!=1||out[0].short||out[0].tr)return null;
  if(comps.some(c=>c.type=='tup'||c.type=='tdn'))return null;
  const o=out[0],L=o.nL,N=o.nN,rs=[];
- comps.forEach(d=>{let P=0,ta='A',tb='B';if(LOADS[d.type]&&!d.s.dead&&d.type!='motor3')P=LOADS[d.type];else if(d.type=='sock'&&d.s.plug){P=1200;ta='L';tb='N'}else if(d.type=='res'){rs.push({id:d.id,a:f(d.id+':A'),b:f(d.id+':B'),R:Math.max(.1,d.s.ohm||1000)});return}if(!P)return;
+ comps.forEach(d=>{let P=0,ta='A',tb='B';if(LOADS[d.type]&&!d.s.dead&&d.type!='motor3')P=LOADS[d.type];else if(d.type=='sock'&&d.s.plug&&d.s.on!==0){P=1200;ta='L';tb='N'}else if(d.type=='res'){rs.push({id:d.id,a:f(d.id+':A'),b:f(d.id+':B'),R:Math.max(.1,d.s.ohm||1000)});return}if(!P)return;
   rs.push({id:d.id,a:f(d.id+':'+ta),b:f(d.id+':'+tb),R:SUP.v*SUP.v/P})});
  if(!rs.some(r=>(r.a!=L&&r.a!=N)||(r.b!=L&&r.b!=N))&&!comps.some(c=>c.type=='res'))return null;   /* everything is straight across the supply: use the normal fast path */
  const V={};V[L]=o.V;V[N]=0;
@@ -1383,12 +1384,23 @@ Object.assign(TIPS,{mm:'Drag the red and black probe tips onto the points you wa
 /* ---------- probe positions ---------- */
 const mmJack=(c,k)=>rotp(JACK[k][0]*SC,JACK[k][1]*SC,c.rot,c.x,c.y);
 function nearWire(w,x,y){const q=wpts(w,LN[w.id]||0);let best=null;for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1,u=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/L2)),px=a[0]+u*dx,py=a[1]+u*dy,d=Math.hypot(px-x,py-y);if(!best||d<best.d)best={x:px,y:py,d}}return best}
-const hasT=t=>{const[i,n]=String(t).split(':'),c=byId(i);return!!(c&&TY[c.type].t[n])};
+/* the three holes of a socket are probe points: right = live (only when its switch is ON), left = neutral, top = earth */
+const HOLES={hL:[10.8,13.7],hN:[-10.8,13.7],hE:[0,-2.8]};
+const holeWorld=(c,h)=>rotp(HOLES[h][0]*SC,HOLES[h][1]*SC,c.rot,c.x,c.y);
+const holeM=t=>String(t).match(/^(.+):h([LNE])$/);
+function mmNet(f,t){const m=holeM(t);if(!m)return f(t);const c=byId(m[1]);if(!c)return f(t);if(m[2]=='L'&&c.s.on===0)return m[1]+':hLdead';return f(m[1]+':'+m[2])}
+const linkT=t=>{const m=holeM(t);if(!m)return t;const c=byId(m[1]);return(m[2]=='L'&&c&&c.s.on===0)?m[1]+':hLdead':m[1]+':'+m[2]};
+const hasT=t=>{const[i,n]=String(t).split(':'),c=byId(i);return!!(c&&(TY[c.type].t[n]||(c.type=='sock'&&/^h[LNE]$/.test(n))))};
 function mmFix(c){if(!c.s.pr)c.s.pr=mmDefPr();['r','b'].forEach(k=>{const p=c.s.pr[k];if(p.t&&!hasT(p.t)){p.rx=(p.ax||c.x)-c.x;p.ry=(p.ay||c.y)-c.y;p.t=null;p.w=null}if(p.w&&!wires.some(w=>w.id==p.w)){p.rx=p.ax-c.x;p.ry=p.ay-c.y;p.t=null;p.w=null}})}
-function mmPos(c,k){mmFix(c);const p=c.s.pr[k];if(p.t){if(p.w){const w=wires.find(w=>w.id==p.w),n=nearWire(w,p.ax,p.ay);if(n){p.ax=n.x;p.ay=n.y;return[n.x,n.y]}}else{const q=tpos(p.t);return[q[0],q[1]]}}return[c.x+p.rx,c.y+p.ry]}
+function mmPos(c,k){mmFix(c);const p=c.s.pr[k];if(p.t){if(p.w){const w=wires.find(w=>w.id==p.w),n=nearWire(w,p.ax,p.ay);if(n){p.ax=n.x;p.ay=n.y;return[n.x,n.y]}}else{const hm=holeM(p.t);if(hm){const c2=byId(hm[1]);return holeWorld(c2,'h'+hm[2])}const q=tpos(p.t);return[q[0],q[1]]}}return[c.x+p.rx,c.y+p.ry]}
 function mmSnap(x,y){const z=view.z||1,R=18/z;let best=null;
+ comps.forEach(c=>{if(c.type!='sock'||c.s.plug)return;Object.keys(HOLES).forEach(h=>{const q=holeWorld(c,h),d=Math.hypot(q[0]-x,q[1]-y);if(d<12/z&&(!best||d<best.d))best={t:c.id+':'+h,x:q[0],y:q[1],d}})});
+ if(best)return best;
  comps.forEach(c=>{if(c.type=='mm')return;Object.keys(TY[c.type].t).forEach(n=>{const q=tpos(c.id+':'+n),d=Math.hypot(q[0]-x,q[1]-y);if(d<R&&(!best||d<best.d))best={t:c.id+':'+n,x:q[0],y:q[1],d}})});
  if(best)return best;wires.forEach(w=>{const n=nearWire(w,x,y);if(n&&n.d<10/z&&(!best||n.d<best.d))best={t:w.a,w:w.id,x:n.x,y:n.y,d:n.d}});return best}
+/* circuits saved before the new meter may hold wires to terminals that no longer exist: drop them, upgrade old meters */
+function cleanOld(){if(wires.some(w=>!hasT(w.a)||!hasT(w.b)))wires=wires.filter(w=>hasT(w.a)&&hasT(w.b));comps.forEach(c=>{if(c.type=='mm'&&!(c.s&&c.s.pr)){c.s=Object.assign({m:'ACV',pr:null},c.s||{});mmFix(c)}})}
+cleanOld();
 /* ---------- drawing the leads and probe tips ---------- */
 let MMSNAP=null;
 function mmOverlay(c){mmFix(c);let h='';const T=TY.mm;
@@ -1407,7 +1419,7 @@ function mmOverlay(c){mmFix(c);let h='';const T=TY.mm;
 /* ---------- measuring ---------- */
 function ohmList(f){const L=[];comps.forEach(d=>{let R=0,ta='A',tb='B';
  if(LOADS[d.type]&&!d.s.dead&&d.type!='motor3')R=SUP.v*SUP.v/LOADS[d.type];
- else if(d.type=='sock'){if(!d.s.plug)return;R=SUP.v*SUP.v/1200;ta='L';tb='N'}
+ else if(d.type=='sock'){if(!d.s.plug||d.s.on===0)return;R=SUP.v*SUP.v/1200;ta='L';tb='N'}
  else if(d.type=='res')R=Math.max(.01,d.s.ohm||1000);
  else if(DCL[d.type]&&!d.s.dead)R=144/DCL[d.type];
  if(R>0){const a=f(d.id+':'+ta),b=f(d.id+':'+tb);if(a!=b)L.push([a,b,R])}});return L}
@@ -1420,16 +1432,16 @@ function eqR(list,na,nb){if(na==nb)return 0;const adj={};list.forEach(([a,b])=>{
   un.forEach((n,i)=>V[n]=A[i][m]/(A[i][i]||1e-12))}
  let I=0;list.forEach(([a,b,R])=>{if(!seen.has(a)||!seen.has(b))return;if(a==na)I+=(1-V[b])/R;else if(b==na)I+=(1-V[a])/R});return I>0?1/I:Infinity}
 let AUD=null;function mmBeep(){try{AUD=AUD||new(window.AudioContext||window.webkitAudioContext)();const o=AUD.createOscillator(),g=AUD.createGain();o.type='square';o.frequency.value=2100;g.gain.value=.035;o.connect(g);g.connect(AUD.destination);o.start();o.stop(AUD.currentTime+.09)}catch(e){}}
-function mmRead(c,r){mmFix(c);const m=c.s.m||'ACV',pr=c.s.pr,f=r?r.f:build(),na=pr.r.t?f(pr.r.t):null,nb=pr.b.t?f(pr.b.t):null,both=na!=null&&nb!=null;
+function mmRead(c,r){mmFix(c);const m=c.s.m||'ACV',pr=c.s.pr,f=r?r.f:build(),na=pr.r.t?mmNet(f,pr.r.t):null,nb=pr.b.t?mmNet(f,pr.b.t):null,both=na!=null&&nb!=null;
  let M='---',U='',T='';const set=(a,b,t)=>{M=a;U=b||'';T=t||''};
  const live=()=>r&&running&&(netV(r,na)||netV(r,nb));
  if(['ACV','DCV','A','HZ'].includes(m)&&!r)set('----','','');
  else if(m=='ACV'||m=='DCV'){if(!both||na==nb)set(m=='ACV'?'0.0':'0.00','V',m=='ACV'?'AC':'DC');
   else{const a=netV(r,na),b=netV(r,nb),want=m=='ACV'?'a':'d';
-   if(!a||!b)set('FLOAT','',m=='ACV'?'AC':'DC');else if(a[0][0]!=want||b[0][0]!=want)set(m=='ACV'?'0.0':'0.00','V',m=='ACV'?'AC':'DC');
+   if(!a||!b)set(m=='ACV'?'0.0':'0.00','V',m=='ACV'?'AC':'DC');else if(a[0][0]!=want||b[0][0]!=want)set(m=='ACV'?'0.0':'0.00','V',m=='ACV'?'AC':'DC');
    else{const v=m=='ACV'?Math.abs(a[1]-b[1]):a[1]-b[1];set(m=='ACV'?v.toFixed(1):v.toFixed(2),'V',m=='ACV'?'AC':'DC')}}}
  else if(m=='A'){if(!both||na==nb)set('0.000','A','');
-  else{const keep=wires;let r2=null;wires=keep.concat([{id:'wmm',a:pr.r.t,b:pr.b.t,k:'L'}]);try{r2=calc(0)}catch(e){}finally{wires=keep}
+  else{const keep=wires;let r2=null;wires=keep.concat([{id:'wmm',a:linkT(pr.r.t),b:linkT(pr.b.t),k:'L'}]);try{r2=calc(0)}catch(e){}finally{wires=keep}
    if(!r2||r2.out.some(o=>o.short||o.ef))set('OVLD','A','FUSE');
    else{const dc=r.dcn.has(na)||r.dcn.has(nb),I=dc?(r2.dcP-r.dcP)/12:(r2.acP-r.acP)/SUP.v;set(Math.max(0,I).toFixed(3),'A',dc?'DC':'AC')}}}
  else if(m=='HZ'){let ok=false;if(both&&na!=nb){const a=netV(r,na),b=netV(r,nb);ok=a&&b&&a[0][0]=='a'&&b[0][0]=='a'&&Math.abs(a[1]-b[1])>5}set(ok?SUP.f.toFixed(1):'0.0','Hz','')}
@@ -1441,9 +1453,9 @@ function mmRead(c,r){mmFix(c);const m=c.s.m||'ACV',pr=c.s.pr,f=r?r.f:build(),na=
  c.rdm=M;c.rdu=U;c.rdt=T;return(M+(U?' '+U:'')).trim()}
 /* ---------- controls: dial tap, tip dragging ---------- */
 const _pd5=svg.onpointerdown,_pm5=svg.onpointermove,_pu5=svg.onpointerup;
-svg.onpointerdown=function(e){if(ptrs.size==0&&!(e.button>0)){const t=e.target,tp=t.closest&&t.closest('[data-tip]'),dl=t.closest&&t.closest('[data-dial]');
-  if(tp||dl){document.querySelectorAll('.panel.open').forEach(x=>x.classList.remove('open'));svg.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
-   if(msel.size)msel=new Set();mdrag=tp?{k:'tip',cid:tp.dataset.mm,w:tp.dataset.tip,sx:e.clientX,sy:e.clientY,moved:0}:{k:'dial',cid:dl.dataset.dial,sx:e.clientX,sy:e.clientY};
+svg.onpointerdown=function(e){if(ptrs.size==0&&!(e.button>0)){const t=e.target,tp=t.closest&&t.closest('[data-tip]'),dl=t.closest&&t.closest('[data-dial]'),rk=t.closest&&t.closest('[data-rocker]');
+  if(tp||dl||rk){document.querySelectorAll('.panel.open').forEach(x=>x.classList.remove('open'));svg.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(msel.size)msel=new Set();mdrag=tp?{k:'tip',cid:tp.dataset.mm,w:tp.dataset.tip,sx:e.clientX,sy:e.clientY,moved:0}:{k:'dial',cid:dl?dl.dataset.dial:rk.dataset.rocker,rk:!dl,sx:e.clientX,sy:e.clientY};
    if(tp){const c=byId(mdrag.cid);if(c){const[wx,wy]=wpt(e),q=mmPos(c,mdrag.w);mdrag.ox=q[0]-wx;mdrag.oy=q[1]-wy;sel=c.id;selW=null;ui()}}return}}
  return _pd5.call(this,e)};
 svg.onpointermove=function(e){if(mdrag&&(mdrag.k=='tip'||mdrag.k=='dial')&&ptrs.has(e.pointerId)){ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});const d=mdrag;
@@ -1454,11 +1466,11 @@ svg.onpointermove=function(e){if(mdrag&&(mdrag.k=='tip'||mdrag.k=='dial')&&ptrs.
 svg.onpointerup=svg.onpointercancel=function(e){if(mdrag&&(mdrag.k=='tip'||mdrag.k=='dial')){const d=mdrag;mdrag=null;ptrs.delete(e.pointerId);pd=0;if(ptrs.size<2)gm=null;
   const c=byId(d.cid);
   if(d.k=='tip'){if(c){const p=c.s.pr[d.w],sn=d.moved?mmSnap(c.x+p.rx,c.y+p.ry):null;if(sn){p.t=sn.t;p.w=sn.w||null;p.ax=sn.x;p.ay=sn.y}}MMSNAP=null;after()}
-  else if(c){sel=c.id;selW=null;if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<6){push();c.s.m=MM_MODES[(MM_MODES.indexOf(c.s.m)+1)%MM_MODES.length];after()}else{render();ui()}}
+  else if(c){sel=c.id;selW=null;if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<6){push();if(d.rk)c.s.on=c.s.on===0?1:0;else c.s.m=MM_MODES[(MM_MODES.indexOf(c.s.m)+1)%MM_MODES.length];after()}else{render();ui()}}
   return}
  return _pu5.call(this,e)};
 /* ---------- drawing hooks, bar, labels ---------- */
-const _render5=render;render=function(){_render5();let h='';comps.forEach(c=>{if(c.type=='mm')h+=mmOverlay(c);
+const _render5=render;render=function(){cleanOld();_render5();let h='';comps.forEach(c=>{if(c.type=='sock')h+=`<g transform="translate(${c.x} ${c.y}) rotate(${c.rot*90}) scale(${SC})"><rect data-rocker="${c.id}" x="4" y="-27" width="23" height="25" fill="transparent" style="cursor:pointer"/></g>`;if(c.type=='mm')h+=mmOverlay(c);
   if(c.type=='res'||c.type=='cap'){const T=TY[c.type],eh=(c.rot%2?T.w:T.h)*SC,txt=c.type=='res'?fOhmS(c.s.ohm||1000):fCap(c.s.cap||1e-6);h+=`<text class="lb" x="${c.x}" y="${c.y+eh/2+28}" style="font-weight:700;fill:var(--lblc,#111827)" pointer-events="none">${XESC(txt)}</text>`}});
  if(MMSNAP)h+=`<circle cx="${MMSNAP.x}" cy="${MMSNAP.y}" r="9" fill="rgba(34,197,94,.18)" stroke="#22c55e" stroke-width="2" pointer-events="none"/>`;
  if(h)$('#vp').insertAdjacentHTML('beforeend',h)};
@@ -1473,11 +1485,31 @@ $('#ctx').addEventListener('change',e=>{const t=e.target,c=sel&&byId(sel);if(!c)
 const _cc5=circuitCompact;circuitCompact=function(){const idx={},widx={};comps.forEach((c,i)=>idx[c.id]=i);wires.forEach((w,i)=>widx[w.id]=i);
  const save=comps.map(c=>c.s);comps.forEach(c=>{if(c.type=='mm'&&c.s.pr){const q=JSON.parse(JSON.stringify(c.s));['r','b'].forEach(k=>{const p=q.pr[k];if(p.t){const[i,n]=p.t.split(':');p.t='#'+idx[i]+':'+n;if(p.w)p.w='#'+widx[p.w]}});c.s=q}});
  let out;try{out=_cc5()}finally{comps.forEach((c,i)=>c.s=save[i])}return out};
+LESSONS.push({id:'sockettest',t:'Test a socket',lv:'Beginner',d:'Put the multimeter probes into the socket holes, like a real electrician.',
+ start:()=>{setup([['src',90,250],['mcb',300,120],['sock',600,250],['mm',620,470]],[[0,'L',1,'A','L'],[1,'B',2,'L','L'],[0,'N',2,'N','N'],[0,'E',2,'E','E']])},st:[
+ {t:'Press Run, then put the red probe in the right hole (live) and the black probe in the left hole (neutral)',h:'Drag each metal tip onto a dark hole of the socket. The meter should be in AC voltage mode and read about 230 V.',ok:()=>{const m=$c('mm')[0];return running&&!!m&&m.s.m=='ACV'&&/:hL$/.test(m.s.pr.r.t||'')&&/:hN$/.test(m.s.pr.b.t||'')&&parseFloat(m.rdm)>220}},
+ {t:'Now move the black probe to the top hole (earth) – you still read about 230 V',ok:()=>{const m=$c('mm')[0];return running&&!!m&&/:hL$/.test(m.s.pr.r.t||'')&&/:hE$/.test(m.s.pr.b.t||'')&&parseFloat(m.rdm)>220}},
+ {t:'Tap the rocker switch to turn the socket OFF – the live hole now reads 0 V',h:'The red light goes out too: a switched-off socket has no voltage.',ok:()=>{const m=$c('mm')[0],k=$c('sock')[0];return running&&!!m&&!!k&&k.s.on===0&&/:hL$/.test(m.s.pr.r.t||'')&&parseFloat(m.rdm)<1}}]});
 LESSONS.push({id:'meter',t:'Use the multimeter',lv:'Beginner',d:'Measure voltage, resistance and continuity with the probes.',
  start:()=>{setup([['src',90,270],['mcb',300,150],['sw1',520,150],['lamp',760,150],['mm',560,420]],[[0,'L',1,'A','L'],[1,'B',2,'A','L'],[2,'B',3,'A','L'],[0,'N',3,'B','N']],{2:{on:1}})},st:[
  {t:'Press Run, then touch the red and black probe tips to the source L and N',h:'Drag each metal tip onto a round terminal. A green ring shows it is touching. In AC voltage mode you should read about 230 V.',ok:()=>{const m=$c('mm')[0];return running&&!!m&&m.s.m=='ACV'&&parseFloat(m.rdm)>220}},
  {t:'Turn the dial to Ω and measure the lamp (about 880 Ω)',h:'Tap the dial to turn it. Put the probes on the two lamp terminals. For real resistance readings the power should be off.',ok:()=>{const m=$c('mm')[0];return!!m&&m.s.m=='OHM'&&m.rdu=='Ω'&&parseFloat(m.rdm)>800&&parseFloat(m.rdm)<950}},
  {t:'Use continuity across the closed switch – it beeps',h:'Turn the dial to ·)) and touch both switch terminals.',ok:()=>{const m=$c('mm')[0];return!!m&&m.s.m=='CONT'&&m.rdt=='BEEP'}}]});
+
+/* ===== Switched socket: rocker switch + LED indicator ===== */
+try{delete ART.sock}catch(e){}
+const sockOn=c=>c.s.on!==0;
+function sockArt(c,sch){const on=sockOn(c),led=on&&!!c.hot,col=led?'#ef4444':'#7f1d1d';
+ if(sch)return P('M-40 -20H0M-40 0H0M-40 20H0M0 -22A22 22 0 0 1 0 22M0 -22V22')+(c.s.plug?P('M6 -8H26M6 8H26'):'')+P(on?'M10 -27H24':'M10 -27L23 -33')+`<circle cx="10" cy="-27" r="1.8" fill="currentColor"/><circle cx="24" cy="-27" r="1.8" fill="currentColor"/><circle cx="-17" cy="-24" r="3" fill="${col}" stroke="#6b7280" stroke-width=".8"/>`;
+ return `<defs><linearGradient id="skg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e5e7eb"/></linearGradient><linearGradient id="skr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${on?'#ffffff':'#cfd4dc'}"/><stop offset="1" stop-color="${on?'#d9dde4':'#f4f5f7'}"/></linearGradient></defs>
+ <rect x="-28" y="-28" width="56" height="56" rx="9" fill="url(#skg)" stroke="#c4ccd8" stroke-width="1.6"/><rect x="-25" y="-25" width="50" height="50" rx="7" fill="none" stroke="#fff" stroke-width="1.2" opacity=".9"/>
+ ${led?`<circle cx="-17" cy="-19" r="6.5" fill="#ef4444" opacity=".3"/>`:''}<circle cx="-17" cy="-19" r="2.7" fill="${col}" stroke="#a3abb8" stroke-width=".7"/>
+ <rect x="6.5" y="-25" width="18" height="21" rx="3.2" fill="#eceff3" stroke="#b6bcc6" stroke-width="1"/><rect x="8.8" y="-22.8" width="13.4" height="16.6" rx="2.4" fill="url(#skr)" stroke="#aab1bd" stroke-width=".8"/><path d="M11 ${on?-19.5:-9.5}H20" stroke="#9aa3b0" stroke-width=".9" stroke-linecap="round"/>
+ <circle cx="0" cy="7" r="17.5" fill="#f1f3f6" stroke="#d3d8e0"/><rect x="-3.2" y="-9" width="6.4" height="12.5" rx="2.6" fill="#1f2937"/><rect x="-14" y="8" width="6.4" height="11.5" rx="2" fill="#1f2937"/><rect x="7.6" y="8" width="6.4" height="11.5" rx="2" fill="#1f2937"/>`
+ +(c.s.plug?`<rect x="-17" y="-3" width="34" height="30" rx="6" fill="#f97316" opacity=".92"/><text class="lt" y="15" style="font-size:8px">PLUG</text>`:'')}
+TY.sock={n:'Switched Socket',w:80,h:60,lx:28,s:{plug:0,on:1},t:{L:[-40,-20,'L'],N:[-40,0,'N'],E:[-40,20,'E']},sch:c=>sockArt(c,true),real:c=>sockArt(c,false)};
+ACTS.sock=c=>[[c.s.plug?'Unplug appliance (1.2 kW)':'Plug in appliance (1.2 kW)',c=>c.s.plug^=1],['Switch '+(sockOn(c)?'OFF':'ON'),c=>{c.s.on=sockOn(c)?0:1}]];
+TIPS.sock='Connect L, N and E (earth). Tap the rocker switch to turn it on or off – the red light shows it is on and powered. Test it: put the multimeter probes into the holes (right = live, left = neutral, top = earth).';
 
 pal(true);ui();render();proPanel();lessonCard();
 
