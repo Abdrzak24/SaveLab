@@ -197,6 +197,7 @@ body #fl button svg{width:20px;height:20px;display:block;margin:auto;fill:none;s
 #svg g[data-ty=iphone]>g:first-child,#svg g[data-ty=tv]>g:first-child,#svg g[data-ty=batt]>g:first-child{filter:none}
 :root[data-theme=dark] #svg :is(g[data-ty=iphone],g[data-ty=tv],g[data-ty=batt])>g:first-child{filter:drop-shadow(0 0 1px #cbd5e1) drop-shadow(0 0 .6px #cbd5e1)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) #svg :is(g[data-ty=iphone],g[data-ty=tv],g[data-ty=batt])>g:first-child{filter:drop-shadow(0 0 1px #cbd5e1) drop-shadow(0 0 .6px #cbd5e1)}}
+body.running #pal{opacity:.45}#ctx select:disabled,#ctx button:disabled{opacity:.38}
 #sm{gap:5px}#sm button{min-height:34px}#modeseg{display:flex;border:1px solid var(--bd);border-radius:999px;overflow:hidden;flex:none}
 #modeseg button{flex:1;border:0;border-radius:0;min-height:30px;font-size:12px;font-weight:600;background:transparent}
 #modeseg button.on{background:var(--ac);color:#fff}
@@ -1466,7 +1467,7 @@ svg.onpointermove=function(e){if(mdrag&&(mdrag.k=='tip'||mdrag.k=='dial')&&ptrs.
 svg.onpointerup=svg.onpointercancel=function(e){if(mdrag&&(mdrag.k=='tip'||mdrag.k=='dial')){const d=mdrag;mdrag=null;ptrs.delete(e.pointerId);pd=0;if(ptrs.size<2)gm=null;
   const c=byId(d.cid);
   if(d.k=='tip'){if(c){const p=c.s.pr[d.w],sn=d.moved?mmSnap(c.x+p.rx,c.y+p.ry):null;if(sn){p.t=sn.t;p.w=sn.w||null;p.ax=sn.x;p.ay=sn.y}}MMSNAP=null;after()}
-  else if(c){sel=c.id;selW=null;if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<6){push();if(d.rk)c.s.on=c.s.on===0?1:0;else c.s.m=MM_MODES[(MM_MODES.indexOf(c.s.m)+1)%MM_MODES.length];after()}else{render();ui()}}
+  else if(c){sel=c.id;selW=null;if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<6){push();if(d.rk){if(running)c.s.on=c.s.on===0?1:0;else needRun()}else c.s.m=MM_MODES[(MM_MODES.indexOf(c.s.m)+1)%MM_MODES.length];after()}else{render();ui()}}
   return}
  return _pu5.call(this,e)};
 /* ---------- drawing hooks, bar, labels ---------- */
@@ -1561,6 +1562,21 @@ function freeSpot(t,x,y){const hit=(px,py)=>{const f=foot(t,px,py,0);return comp
  for(let r=1;r<=40;r++){let best=null,bd=1e9;for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){if(Math.max(Math.abs(i),Math.abs(j))!=r)continue;const px=x+i*st,py=y+j*st;if(hit(px,py))continue;const d=Math.hypot(i,j*1.15);if(d<bd){bd=d;best={px,py}}}if(best)return[best.px,best.py]}
  return[x,y]}
 const _addC9=addC;addC=function(t,x,y){const[a,b]=freeSpot(t,x,y);const r=_addC9(t,a,b);try{if(!localStorage.getItem('hdt')){localStorage.setItem('hdt','1');lockToast('Tip: double-tap a part to move it.')}}catch(e){}return r};
+
+/* ===== Run mode only operates; design mode only edits ===== */
+let LOCKSAVE=null,NEEDRUN=0;
+function syncRunLock(){if(running&&LOCKSAVE===null){LOCKSAVE=moveOn;moveOn=false;ARM=null}else if(!running&&LOCKSAVE!==null){moveOn=LOCKSAVE;LOCKSAVE=null}}
+function needRun(){if(NEEDRUN<2){NEEDRUN++;lockToast('▶ Press Run to flip switches. While designing, a tap only selects the part.')}}
+const _lockSay10=lockSay;lockSay=function(w){if(running)lockToast('▶ The simulation is running – press Stop to '+w+'.');else _lockSay10(w)};
+const _move10=ACT.move;ACT.move=function(){if(running){lockToast('▶ The simulation is running – press Stop to edit.');return}return _move10.call(this)};
+const _toggle10=toggle;toggle=function(c,e){if(!running){const a=ACTS[c.type];if(GANG[c.type]||c.type=='db'||(MP[c.type]&&MP[c.type].kind=='fu')||(a&&!NOCLICK[c.type]))needRun();return}return _toggle10(c,e)};
+const guardRun=(fn,what,ret)=>function(...a){if(running){lockSay(what);return ret}return fn.apply(this,a)};
+addC=guardRun(addC,'add parts');addMany=guardRun(addMany,'add parts');loadEx=guardRun(loadEx,'load an example');startLesson=guardRun(startLesson,'start a lesson');
+mcopy=guardRun(mcopy,'copy parts');importText=guardRun(importText,'open another circuit',false);demo=guardRun(demo,'load the demo');
+ACT.demo=demo;ACT.dup=guardRun(ACT.dup,'copy parts');
+const _after10=after;after=function(){syncRunLock();_after10()};
+const _ui10=ui;ui=function(){syncRunLock();_ui10();document.body.classList.toggle('running',!!running);const bm=$('#bm');if(bm&&running)bm.title='Locked while running – press Stop to edit';
+ if(running){document.querySelectorAll('#ctx select').forEach(el=>{if(el.dataset.x!='mmmode')el.disabled=true});document.querySelectorAll('#ctx [data-x]').forEach(el=>{if(['label','adel','acopy','mcopy','mdel'].includes(el.dataset.x))el.disabled=true})}};
 
 pal(true);ui();render();proPanel();lessonCard();
 
