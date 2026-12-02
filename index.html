@@ -746,10 +746,14 @@ function ui(){
  if(c){acts=(ACTS[c.type]?ACTS[c.type](c):[]);x.innerHTML=acts.map((a,i)=>`<button data-i="${i}">${a[0]}</button>`).join('')}
  else if(selW){const w=wires.find(w=>w.id==selW);x.innerHTML=`<b>${{L:'Live',N:'Neutral',E:'Earth'}[w.k]} wire</b><button data-i="w">Delete wire</button>`}
  else x.innerHTML=!moveOn?'<span class="hint" style="color:#16a34a">🔒 View-only lock is on – nothing can be moved, deleted, rotated or wired. You can still press ▶ Run, flip switches and trip breakers.</span>':'<span class="hint" style="color:var(--mut)">Tap a component to add it, or drag it onto the canvas · drag from a terminal dot to wire · tap switches to toggle · press ▶ Play</span>'}
-function after(){sim();render();ui();mkUI();pal(false);try{localStorage.setItem('hes',snapS())}catch(e){}}
+let svT=0;function saveNow(){clearTimeout(svT);svT=0;try{localStorage.setItem('hes',snapS())}catch(e){}}
+function after(){sim();render();ui();mkUI();pal(false);clearTimeout(svT);svT=setTimeout(saveNow,700)}
+addEventListener('pagehide',()=>{if(svT)saveNow()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden'&&svT)saveNow()});
+let palKey='';
 function pal(full=true){const P=$('#pal');
  if(full||!P.children.length){const G=[['Sources',['src','src3','gen']],['Transformers',['tup','tdn']],['Instruments',['mm']],['Loads',['lamp','led','tube','fan','motor','motor3','heater','bell']],['Appliances',['ac','fridge','tv','washer','microwave','kettle','iron','pump','pc','oven','iphone']],['Switches',['sw1','sw2','sw2g','sw3g','sw4g','swi','pb','timer','relay']],['Sockets',['sock']],['Protection',['iso','mcb','mcb2','mcb3','mcb4','mcbk1','mcbk2','cb','mccb','mpcb','rcd','rcd2','rcd3','rcd4','rcbo','fuse','fuse2','fuse3','fuse4','disc3','disc4','ovl','ovl2']],['Distribution',['db','jb','meter','nbar','ebar']],['DC & Solar',['pv','batt','dcsrc','mppt','inv','dciso','dclamp','dcfan','usb','dcpump','dcfridge']],['Passive',['res','cap','diode']],['Annotations',['note']]];
   P.innerHTML=G.map(([g,l])=>`<h3 style="grid-column:1/-1">${g}</h3>`+l.map(t=>`<button class="pi" data-g="${g}" data-ty="${t}" title="${TY[t].n}"><svg viewBox="-54 -54 108 108" data-ic="${t}"></svg>${TY[t].n}</button>`).join('')).join('')+`<h3 style="grid-column:1/-1">Wires</h3>`+[['L','Live','#c0392b'],['N','Neutral','#2563eb'],['E','Earth','#16a34a']].map(([k,n,col])=>`<button class="pi" data-g="Wires" data-wk="${k}"><svg viewBox="-54 -20 108 40"><path d="M-44 0H44" stroke="${col}" stroke-width="6"/>${k=='E'?'<path d="M-44 0H44" stroke="#facc15" stroke-width="6" stroke-dasharray="8 8"/>':''}</svg>${n}</button>`).join('');palFilter();palMark()}
+ const pk=gmode+'|'+P.children.length;if(!full&&pk==palKey)return;palKey=pk;
  P.querySelectorAll('[data-ic]').forEach(s=>{const t=s.dataset.ic,c={type:t,s:clone(TY[t].s),rot:0};s.innerHTML=(gmode!='sch'&&ART[t])?`<g transform="scale(${ART[t].z})">${artOf(c)}</g>`:body(c,gmode=='sch'?'sch':'real');
   if(gmode!='sch'&&!PH[t]&&!ART[t]){const im=new Image();im.onload=()=>{if(s.isConnected&&gmode!='sch'&&!PH[t]&&!ART[t])s.innerHTML=`<image href="icons/${t}.svg" x="-54" y="-54" width="108" height="108"/>`};im.src='icons/'+t+'.svg'}})}
 /* ---------- editing ---------- */
@@ -961,9 +965,10 @@ addEventListener('pointerup',e=>{const d=pdrag;if(!d||e.pointerId!=d.id)return;
 addEventListener('pointercancel',e=>{if(pdrag&&e.pointerId==pdrag.id)pcancel()});
 document.addEventListener('touchmove',e=>{if(pdrag&&pdrag.on&&e.cancelable)e.preventDefault()},{passive:false});
 /* ---------- scope / energy loop ---------- */
-const cx=$('#scope').getContext('2d');let last=performance.now();
+const cx=$('#scope').getContext('2d');let last=performance.now(),scopeVis=true;try{new IntersectionObserver(es=>{scopeVis=es[es.length-1].isIntersecting}).observe($('#scope'))}catch(e){}
 function loop(t){const dt=(t-last)/1000;last=t;batt(dt,t);comps.forEach(c=>{if(c.type=='timer'&&c.s.on&&Date.now()-c.s.t0>10000){c.s.on=0;after();log('Timer switch expired')}});if(running&&!R.short){Wh+=R.P*dt/3600}
  if(running)$('#ie').textContent=Wh.toFixed(2)+' Wh';
+ if(!scopeVis){requestAnimationFrame(loop);return}
  const W=440,H=200;cx.clearRect(0,0,W,H);cx.strokeStyle='#1f2937';cx.lineWidth=1;cx.beginPath();for(let i=1;i<8;i++){cx.moveTo(i*W/8,0);cx.lineTo(i*W/8,H)}for(let i=1;i<4;i++){cx.moveTo(0,i*H/4);cx.lineTo(W,i*H/4)}cx.stroke();
  const ph=t/1000*SUP.f*0.15,aV=running?H*.4:0,aI=running&&R.I>0?H*.4*Math.min(1,.25+R.I/10):0;
  [['#facc15',aV],['#22d3ee',aI]].forEach(([col,a])=>{cx.strokeStyle=col;cx.lineWidth=2;cx.beginPath();for(let x=0;x<=W;x++){const y=H/2-a*Math.sin(2*Math.PI*(x/W*3+ph));x?cx.lineTo(x,y):cx.moveTo(x,y)}cx.stroke()});
