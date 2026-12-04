@@ -248,6 +248,7 @@ body.drawing #svg{cursor:crosshair;touch-action:none}
 #pal .pi{touch-action:manipulation}
 .pmin{position:absolute;top:3px;right:3px;width:22px;height:22px;line-height:20px;border-radius:50%;background:#ef4444;color:#fff;font-size:16px;font-weight:700;text-align:center;z-index:2}
 #ptoast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111827ee;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:120;opacity:0;pointer-events:none;transition:opacity .2s;max-width:86vw;text-align:center}#ptoast.on{opacity:1}
+.iss.info{border-left-color:#2563eb}.lgrow{margin:0 0 6px}#mdb .tip{color:var(--mut);font-size:13px;margin-top:10px}
 </style></head><body>
 <div id="app">
 <header id="tb">
@@ -873,11 +874,95 @@ function analyze(){const s=comps.find(c=>['src','src3','inv','gen'].includes(c.t
 function modal(t,html){$('#mdt').textContent=t;$('#mdb').innerHTML=html;$('#mdm').textContent='';const d=$('#md');if(!d.open)d.showModal()}
 const say=(m,bad)=>{const x=$('#mdm');x.textContent=m;x.style.color=bad?'#dc2626':'#16a34a'};
 const fail=m=>{say(m,1);if(!$('#md').open)alert(m);return false};
-function check(){const r=analyze();mkr=null;
- if(r==null){chk=[];mkUI();render();modal('Circuit check','<p>Add an AC source first.</p><div class="iss"><div class="ifx"><b>Fix:</b> open <b>Components → Sources</b> and add an <b>AC Source</b>, then run the check again.</div></div>');return}
- chk=r;mkUI();render();
- if(!r.length){modal('Circuit check','<p class="ok">✔ No problems found.</p>');return}
- modal('Circuit check',`<p><b>${r.length}</b> problem${r.length>1?'s':''} found. Press <b>Show the problem</b> to see where it is on your design – nothing is changed automatically.</p>`+(r.length>1?'<div class="mbtns"><button class="big" data-ck="all">Show all problems</button></div>':'')+r.map((x,i)=>`<div class="iss ${x.sev}"><div class="im">${x.sev=='err'?'✖':'⚠'} ${x.msg}</div><div class="ifx"><b>Fix:</b> ${x.fix}</div><button class="pri" data-ck="${i}">Show the problem</button></div>`).join(''))}
+/* ---------- Circuit check: wiring problems + electrical (theoretical) problems, English / Somali ---------- */
+let LANG='en';try{LANG=localStorage.getItem('hlang')=='so'?'so':'en'}catch(e){}
+var NOFB=false,chkNoSrc=false;
+const UIS={en:{title:'Circuit check',found:n=>`<b>${n}</b> problem${n>1?'s':''} found. Press <b>Show the problem</b> to see where it is on your design – nothing is changed automatically.`,ok:'✔ No problems found.',notes:'Notes',showAll:'Show all problems',show:'Show the problem',fix:'Fix:',
+  needSrc:'Add an AC source first.',needSrcFix:'open <b>Components → Sources</b> and add an <b>AC Source</b>, then run the check again.',
+  tip:'Tip: the voltage and current checks (series voltage sharing, tripped breakers, no power) only work while the circuit is running. Press ▶ Run, then check again.',
+  of:(i,n)=>`Problem ${i} of ${n}`,all:n=>`All ${n} problems are marked (numbers match the list)`,prev:'◀ Previous',next:'Next ▶',list:'Problems list',hide:'✕ Hide marks'},
+ so:{title:'Hubinta wareegga',found:n=>`<b>${n}</b> dhibaato ayaa la helay. Taabo <b>Tus dhibaatada</b> si aad u aragto meesha ay ku taal naqshaddaada – wax si toos ah looma bedelo.`,ok:'✔ Dhibaato lama helin.',notes:'Fiiro gaar ah',showAll:'Tus dhammaan dhibaatooyinka',show:'Tus dhibaatada',fix:'Xal:',
+  needSrc:'Marka hore ku dar isha korontada AC.',needSrcFix:'fur <b>Components → Sources</b> oo ku dar <b>AC Source</b>, kadibna mar kale hubi.',
+  tip:'Talo: hubinta voltage-ka iyo korontada (qaybsiga voltage-ka taxanaha, breaker-yada goostay, korontada la’aanteeda) waxay shaqaysaa oo keliya marka wareegga uu socdo. Taabo ▶ Run, kadibna mar kale hubi.',
+  of:(i,n)=>`Dhibaatada ${i} ee ${n}`,all:n=>`Dhammaan ${n} dhibaato waa la calaamadeeyay (tirooyinku waxay u dhigmaan liiska)`,prev:'◀ Hore',next:'Xiga ▶',list:'Liiska dhibaatooyinka',hide:'✕ Qari calaamadaha'}};
+/* Somali wording – one place to edit. Anything not listed here is simply shown in English. */
+const SOX={
+'Live and neutral are connected together (short circuit).':'Live iyo neutral waa isku xiran yihiin (wareeg gaaban – short circuit).',
+'Remove or re-route one of the marked wires so live never reaches neutral directly. Live may only get back to neutral through a load (lamp, appliance, or a socket with a plug).':'Ka saar ama dib u jiid mid ka mid ah fiilooyinka la calaamadeeyay si live aanay si toos ah ugu gaarin neutral. Live waxay ku noqon kartaa neutral oo keliya iyadoo marta rar (laambad, qalab, ama socket leh plug).',
+'Live is connected to earth.':'Live waxay ku xiran tahay earth (dhulka).',
+'Remove or re-route one of the marked wires so live is not joined to earth. Earth wires (green/yellow) must only go to earth terminals, never to a live wire or a switch.':'Ka saar ama dib u jiid mid ka mid ah fiilooyinka la calaamadeeyay si live aan loogu xirin earth. Fiilooyinka earth (cagaar/jaalle) waa inay tagaan terminal-ada earth oo keliya, marnaba fiilo live ah ama switch.',
+'Draw a wire from each marked terminal to where it belongs (live side, neutral side, or DC + / −). If you do not need this part, select it and delete it.':'Ka sawir fiilo terminal kasta oo la calaamadeeyay una xir meesha ay ku habboon tahay (dhinaca live, dhinaca neutral, ama DC + / −). Haddii aadan u baahnayn qaybtan, dooro oo tirtir.',
+'Socket has no earth connection.':'Socket-ku ma laha xiriir earth.',
+'Connect a green earth wire from the socket’s E terminal to the source’s E terminal (or to an earth bar).':'U xir fiilo earth cagaar ah terminal-ka E ee socket-ka iyo terminal-ka E ee isha (ama earth bar).',
+'Move the switch into the live (red) wire, between the source and the load. The neutral wire should go straight from the source to the load.':'U guur switch-ka fiilada live (cas), inta u dhaxaysa isha iyo rarka. Fiilada neutral waa inay si toos ah isha uga tagto rarka.',
+'Pick the correct wire colour in the toolbar (L red, N blue, E green), draw the wire again, then delete the wrongly coloured one.':'Ka dooro midabka saxda ah ee fiilada toolbar-ka (L cas, N buluug, E cagaar), mar kale sawir fiilada, kadibna tirtir tii midabka khaldan lahayd.',
+'No overcurrent protection (MCB/fuse).':'Ma jirto ilaalin culeys-xad-dhaaf (MCB/fuse).',
+'Add an MCB, CB, RCBO or fuse in series with the live wire right after the source: source L → MCB → switches and loads. The mark shows where the live leaves the source.':'Ku dar MCB, CB, RCBO ama fuse taxane la socda fiilada live isla markiiba isha ka dib: isha L → MCB → switch-yada iyo rarka. Calaamaddu waxay muujinaysaa halka live ka baxayso isha.',
+'Sockets should be protected by an RCD.':'Socket-yada waa in lagu ilaaliyaa RCD.',
+'Add an RCD (or RCBO) after the source that passes both live and neutral: L-in / N-in from the source, L-out / N-out towards the socket.':'Ku dar RCD (ama RCBO) isha ka dib oo marsiiya live iyo neutral labadaba: L-gal / N-gal ka yimaada isha, L-bax / N-bax u socda socket-ka.',
+'Solar panel feeds the battery without a charge controller.':'Solar panel-ku wuxuu batari ku quudiyaa iyadoo aan la helin charge controller.',
+'Place a Charge Controller (MPPT) between them: panel → controller PV side, battery → controller BAT side.':'Dhex dhig Charge Controller (MPPT): panel → dhinaca PV ee controller-ka, batari → dhinaca BAT ee controller-ka.',
+'No loads (lamps/appliances/sockets) added.':'Rar (laambado/qalab/socket-yo) lama darin.',
+'Add a lamp, appliance or socket and connect it between live and neutral so there is something for the circuit to power.':'Ku dar laambad, qalab ama socket oo ku xir inta u dhaxaysa live iyo neutral si wareegga wax u shaqaysiiyo.',
+'No power: there is no power source in the circuit.':'Korontadu ma jirto: wareegga ma laha isha korontada.',
+'The plugged-in appliance has no power: the socket’s own switch is OFF.':'Qalabka la geliyay korontadu ma gaarto: switch-ka socket-ka laftiisa waa OFF.','Tap the rocker switch to turn it ON.':'Taabo switch-ka rocker si aad u shido (ON).',
+'Not working: it is broken (open circuit).':'Ma shaqaynayo: waa jabay (wareeg furan).','Use Repair to fix it.':'Isticmaal Repair si aad u hagaajiso.',
+'Switched off.':'Waa la damiyay (OFF).','Turn it ON to restore the power.':'Shid (ON) si korontada loo soo celiyo.',
+'Not running: only some of the 3 phases reach it.':'Ma shaqaynayo: qaar ka mid ah 3-ta phase ayaa gaaraya.','Check that L1, L2 and L3 are all connected.':'Hubi in L1, L2 iyo L3 dhammaantood la xiray.',
+'This looks like a series circuit (parts one after another).':'Tani waxay umuuqataa wareeg taxane ah (qaybaha midba midka kale ka dambeeyo).','Switch to Pro mode in the ⚙ menu to simulate it.':'U beddel Pro mode liiska ⚙ si aad u simulate-garayso.',
+'No current flows: its chain is broken somewhere – check the wires and switches it is in series with.':'Koronto ma socoto: silsiladdu meel ayay ka go’an tahay – hubi fiilooyinka iyo switch-yada ay taxanaha la leedahay.',
+'No power: it is not connected to the supply yet.':'Korontadu ma jirto: weli lagama xirin isha korontada.','Draw a red live wire and a blue neutral wire to it.':'U sawir fiilo live cas ah iyo fiilo neutral buluug ah.',
+'No power: its live terminal is not connected to the red live wire from the source.':'Korontadu ma jirto: terminal-kiisa live ma ku xirna fiilada live ee cas ee isha.',
+'No power: live arrives, but the blue neutral wire is missing, so the circuit is not complete.':'Korontadu ma jirto: live way gaartaa, laakiin fiilada neutral ee buluugga ah way maqan tahay, sidaas darteed wareeggu ma dhammaystirna.',
+'No power: both its terminals are on the same wire, so no current flows through it.':'Korontadu ma jirto: labadiisa terminal waxay ku yaalliin isla fiilo, sidaas darteed koronto ma dhex marto.',
+'Tap it to turn it ON.':'Taabo si aad u shido (ON).','No power: the fuse has blown.':'Korontadu ma jirto: fuse-ku wuu gubtay.','Replace it.':'Beddel.','Turn it ON.':'Shid (ON).',
+'Running weak: the voltage reaching it is too low.':'Si daciif ah ayuu u shaqaynayaa: voltage-ka gaaraya aad buu u hooseeyaa.',
+'Pick a bigger cable size.':'Dooro cabbir fiilo ka weyn.','Pick a bigger size.':'Dooro cabbir ka weyn.','Use Repair, and fix the wiring first.':'Isticmaal Repair, adigoo marka hore hagaajiyay fiilooyinka.',
+'Reduce the load, then turn it back ON.':'Yaree rarka, kadibna dib u shid (ON).','Remove some load or use a bigger breaker, then turn it back ON.':'Ka jar qaar ka mid ah rarka ama isticmaal breaker ka weyn, kadibna dib u shid (ON).',
+'Tripped: too much current (overload).':'Wuu goostay: koronto aad u badan (culeys xad-dhaaf ah).','Remove some load, then turn it back ON.':'Ka jar qaar ka mid ah rarka, kadibna dib u shid (ON).',
+'RCD tripped: current is leaking to earth (a fault in an appliance).':'RCD wuu goostay: korontadu waxay u daadanaysaa earth (khalad ku jira qalab).','Clear the fault, then turn it back ON.':'Hagaaji khaladka, kadibna dib u shid (ON).',
+'Tripped: a protective device operated.':'Wuu goostay: qalab ilaalin ayaa shaqeeyay.','Check the circuit, then turn it back ON.':'Hubi wareegga, kadibna dib u shid (ON).',
+'Tripped: two phases touched each other (a short circuit), so a huge current flowed.':'Wuu goostay: laba phase ayaa is taabtay (wareeg gaaban), sidaas darteed koronto aad u weyn ayaa socotay.',
+'Tripped: live touched neutral (a short circuit), so a huge current flowed.':'Wuu goostay: live ayaa taabatay neutral (wareeg gaaban), sidaas darteed koronto aad u weyn ayaa socotay.',
+'Tripped: live touched earth (an earth fault) – the device cut the power to protect people.':'Wuu goostay: live ayaa taabatay earth (khalad earth ah) – qalabku wuu jaray korontada si loo ilaaliyo dadka.','Remove the fault, then turn it back ON.':'Ka saar khaladka, kadibna dib u shid (ON).',
+'Put these parts in parallel: connect each one straight across live and neutral, instead of one after another.':'Ku xir qaybahan isbarbar (parallel): mid kasta si toos ah ugu xir inta u dhaxaysa live iyo neutral, ha ku xirin midba midka kale ka dambeeyo.',
+'Check the supply voltage, the wiring and the cable size.':'Hubi voltage-ka isha, fiilooyinka iyo cabbirka fiilada.',
+'Check the wires, switches and breakers that feed this part.':'Hubi fiilooyinka, switch-yada iyo breaker-yada quudiya qaybtan.'};
+const SOR=[
+ [/^(.+): unconnected terminal\(s\) (.+)\.$/,(a,b)=>`${a}: terminal-ada aan la xirin: ${b}.`],
+ [/^(.+) is on the neutral – switches must break the live\.$/,a=>`${a} waxay ku jirtaa neutral – switch-yadu waa inay jaraan live.`],
+ [/^A (.+) wire is drawn with the (.+) colour\.$/,(a,b)=>`Fiilo ${a} ah ayaa lagu sawiray midabka ${b}.`],
+ [/^Dim: it gets only (\d+) V \(not (\d+) V\) because it is in series with other parts, which share the voltage\.$/,(a,b)=>`Daciif: wuxuu helayaa ${a} V oo keliya (ma aha ${b} V) sababtoo ah waxaa taxane ku xiran qaybo kale oo la wadaaga voltage-ka.`],
+ [/^Almost off: only (\d+) V reaches it because other parts in series use up the voltage\.$/,a=>`Ku dhawaad wuu dansan yahay: ${a} V oo keliya ayaa gaaraya sababtoo ah qaybaha kale ee taxanaha ah ayaa isticmaalaya voltage-ka.`],
+ [/^No power: the (.+) is OFF \(tripped or switched off\)\.$/,a=>`Korontadu ma jirto: ${a} waa OFF (wuu goostay ama waa la damiyay).`],
+ [/^No power: the (.+) is OFF\.$/,a=>`Korontadu ma jirto: ${a} waa OFF.`],
+ [/^Voltage drop is ([\d.]+) % \(limit 5 %\): the cable is too long or too thin\.$/,a=>`Hoos-u-dhaca voltage-ka waa ${a} % (xadku waa 5 %): fiiladu aad bay u dheer tahay ama u dhuuban tahay.`],
+ [/^Cable overloaded: it carries ([\d.]+) A but a (\S+) mm² cable is rated about (\S+) A\.$/,(a,b,c)=>`Fiilada waa la culaysiyay xad-dhaaf: waxay qaadaysaa ${a} A laakiin fiilo ${b} mm² ah waxaa lagu qiimeeyaa ilaa ${c} A.`],
+ [/^Burned out: it is built for (\d+) V but got (\d+) V( \(it was wired between two phases\))?\.$/,(a,b,c)=>`Gubtay: waxaa loo sameeyay ${a} V laakiin wuxuu helay ${b} V${c?' (waxaa lagu xiray inta u dhaxaysa laba phase)':''}.`],
+ [/^Tripped slowly: it carried ([\d.]+) A \(about ([\d.]+)× its (\S+) A rating\) for too long – a thermal trip, curve (\S+)\.$/,(a,b,c,d)=>`Si tartiib ah ayuu goostay: wuxuu qaaday ${a} A (ku dhawaad ${b}× qiimihiisa ${c} A) muddo dheer – goos kulayl (thermal trip), curve ${d}.`],
+ [/^Tripped: ([\d.]+) A flowed but it is rated (\S+) A \(overload(?:, ([\d.]+)× rated, curve (\S+))?\)\.$/,(a,b,c,d)=>`Wuu goostay: ${a} A ayaa maray laakiin qiimihiisu waa ${b} A (culeys xad-dhaaf ah${c?`, ${c}× qiimaha, curve ${d}`:''}).`]];
+function soS(s){if(!s)return s;if(SOX[s])return SOX[s];for(const[r,f]of SOR){const m=s.match(r);if(m)return f(...m.slice(1))}return s}
+const itemTxt=x=>LANG!='so'?{m:x.msg,f:x.fix}:{m:x.nm?x.nm+' – '+soS(x.raw):soS(x.msg),f:soS(x.fix)};
+const sevIcon=s=>s=='err'?'✖':s=='info'?'ℹ':'⚠';
+function diagnose(known){const out=[],byMsg={},defFix=t=>/^(Dim|Almost off)/.test(t)?'Put these parts in parallel: connect each one straight across live and neutral, instead of one after another.':/^Running weak/.test(t)?'Check the supply voltage, the wiring and the cable size.':'Check the wires, switches and breakers that feed this part.';
+ const add=(sev,nm,raw,fx,tg)=>{const msg=nm+' – '+raw;let x=byMsg[msg];if(!x){x=byMsg[msg]={sev,msg,fix:fx,tg:[],nm,raw};out.push(x)}tg.forEach(t=>{if(!x.tg.some(u=>u.k==t.k&&u.id==t.id))x.tg.push(t)})};
+ NOFB=true;try{comps.forEach(c=>{let w=null;try{w=whyNow(c)}catch(e){}if(!w||!w.t)return;if(known.some(k=>w.t.startsWith(k.msg)))return;
+  const m=w.t.match(/^(.+?[.!?])\s+([\s\S]+)$/),raw=m?m[1]:w.t,fx=m?m[2]:defFix(w.t),sev=/^Dim:/.test(w.t)?'warn':w.sev=='err'?'err':w.sev=='info'?'info':'warn';
+  add(sev,TY[c.type].n,raw,fx,[{k:'c',id:c.id}])})}finally{NOFB=false}
+ try{if(typeof PROW!='undefined')wires.forEach(w=>{const p=PROW[w.id];if(p&&p.util>1){const t=`Cable overloaded: it carries ${p.i.toFixed(1)} A but a ${p.sz} mm² cable is rated about ${p.amp} A.`;add('err','Wire',t,'Pick a bigger size.',[{k:'w',id:w.id}])}})}catch(e){}
+ const rk={err:0,warn:1,info:2};return out.sort((a,b)=>rk[a.sev]-rk[b.sev])}
+function check(){const r=analyze();mkr=null;chkNoSrc=r==null;
+ chk=chkNoSrc?[]:r.concat(diagnose(r));mkUI();render();checkView()}
+function checkView(){const T=UIS[LANG],lg=`<div class="lgrow"><label class="swt" id="lgt" title="English ⇄ Af-Soomaali"><input type="checkbox" id="lgsw"${LANG=='so'?' checked':''}><span class="swk"></span><span class="swl">Af-Soomaali</span></label></div>`;
+ if(chkNoSrc){modal(T.title,lg+`<p>${T.needSrc}</p><div class="iss"><div class="ifx"><b>${T.fix}</b> ${T.needSrcFix}</div></div>`);return}
+ const pr=chk.filter(x=>x.sev!='info').length;let h=lg,noteHead=false;
+ h+=pr?`<p>${T.found(pr)}</p>`:`<p class="ok">${T.ok}</p>`;
+ if(chk.length>1)h+=`<div class="mbtns"><button class="big" data-ck="all">${T.showAll}</button></div>`;
+ chk.forEach((x,i)=>{if(x.sev=='info'&&!noteHead){noteHead=true;h+=`<h4>${T.notes}</h4>`}const t=itemTxt(x);
+  h+=`<div class="iss ${x.sev}"><div class="im">${sevIcon(x.sev)} ${t.m}</div><div class="ifx"><b>${T.fix}</b> ${t.f}</div><button class="pri" data-ck="${i}">${T.show}</button></div>`});
+ if(!running)h+=`<p class="tip">${T.tip}</p>`;
+ modal(T.title,h)}
+document.addEventListener('change',e=>{if(e.target&&e.target.id=='lgsw'){LANG=e.target.checked?'so':'en';try{localStorage.setItem('hlang',LANG)}catch(x){}checkView();mkUI()}});
 function showProblem(i,all){mkr={i,all:!!all};$('#md').close();mkUI();render();focusMk()}
 function anchorOf(t){try{if(t.k=='w'){const w=wires.find(w=>w.id==t.id);if(!w)return null;const[a,b]=tpos(w.a),[c,d]=tpos(w.b);return[(a+c)/2+16,(b+d)/2]}
  if(t.k=='c'){const c=byId(t.id);if(!c)return null;const Y=TY[c.type];return[c.x,c.y-(c.rot%2?Y.w:Y.h)*SC/2-18]}
@@ -891,10 +976,10 @@ function marksSVG(){if(!mkr)return'';const list=mkr.all?chk.map((_,i)=>i):[mkr.i
   const p=it.tg.map(anchorOf).find(Boolean);if(p)h+=`<g transform="translate(${p[0]} ${p[1]})"><circle r="11" fill="#ef4444" stroke="#fff" stroke-width="1.5"/><text class="lt" y="4" style="font-size:12px">${i+1}</text></g>`});
  return h+'</g>'}
 function mkUI(){const b=$('#pbar');if(!mkr||(!mkr.all&&!chk[mkr.i])){b.hidden=true;return}
- const n=chk.length;let h;
- if(mkr.all)h=`<div class="pbn">All ${n} problems are marked (numbers match the list)</div><ol>${chk.map(x=>`<li>${x.msg}</li>`).join('')}</ol>`;
- else{const x=chk[mkr.i];h=`<div class="pbn">${x.sev=='err'?'✖':'⚠'} Problem ${mkr.i+1} of ${n}</div><div><b>${x.msg}</b></div><div class="pbf"><b>Fix:</b> ${x.fix}</div>`}
- h+='<div class="pbb">'+(!mkr.all&&n>1?'<button data-pb="prev">◀ Previous</button><button data-pb="next">Next ▶</button>':'')+'<button data-pb="list">Problems list</button><button data-pb="x">✕ Hide marks</button></div>';
+ const T=UIS[LANG],n=chk.length;let h;
+ if(mkr.all)h=`<div class="pbn">${T.all(n)}</div><ol>${chk.map(x=>`<li>${itemTxt(x).m}</li>`).join('')}</ol>`;
+ else{const x=chk[mkr.i],t=itemTxt(x);h=`<div class="pbn">${sevIcon(x.sev)} ${T.of(mkr.i+1,n)}</div><div><b>${t.m}</b></div><div class="pbf"><b>${T.fix}</b> ${t.f}</div>`}
+ h+='<div class="pbb">'+(!mkr.all&&n>1?`<button data-pb="prev">${T.prev}</button><button data-pb="next">${T.next}</button>`:'')+`<button data-pb="list">${T.list}</button><button data-pb="x">${T.hide}</button></div>`;
  b.innerHTML=h;b.hidden=false}
 function focusMk(){if(!mkr)return;const its=mkr.all?chk:[chk[mkr.i]],pts=[];
  its.forEach(it=>it&&it.tg.forEach(t=>{try{if(t.k=='w'){const w=wires.find(w=>w.id==t.id);if(w)pts.push(tpos(w.a),tpos(w.b))}
@@ -1355,7 +1440,7 @@ function whyNow(c){const w=WHY[c.id];if(w&&whyValid(c))return w;
  if(running&&LOADS[c.type]&&!c.s.dead&&!c.lit){const d=noPower(c);if(d)return d}
  if(running&&LOADS[c.type]&&c.low)return{sev:'warn',t:'Running weak: the voltage reaching it is too low.'};
  if(PRO&&running&&PROV[c.id]&&PROV[c.id].pct>5)return{sev:'warn',t:`Voltage drop is ${PROV[c.id].pct.toFixed(1)} % (limit 5 %): the cable is too long or too thin. Pick a bigger cable size.`};
- try{const a=analyze();if(a){const it=a.find(i=>i.tg&&i.tg.some(t=>(t.k=='c'&&t.id==c.id)||(t.k=='t'&&String(t.id).startsWith(c.id+':'))));if(it)return{sev:it.sev=='err'?'err':'warn',t:it.msg+(it.fix?' '+it.fix:'')}}}catch(e){}
+ if(!NOFB)try{const a=analyze();if(a){const it=a.find(i=>i.tg&&i.tg.some(t=>(t.k=='c'&&t.id==c.id)||(t.k=='t'&&String(t.id).startsWith(c.id+':'))));if(it)return{sev:it.sev=='err'?'err':'warn',t:it.msg+(it.fix?' '+it.fix:'')}}}catch(e){}
  return null}
 function extraWhy(){if(msel.size)return null;
  if(selW){const w=wires.find(w=>w.id==selW),p=w&&PROW[w.id];if(p&&p.util>1)return{sev:'err',t:`Cable overloaded: it carries ${p.i.toFixed(1)} A but a ${p.sz} mm² cable is rated about ${p.amp} A. Pick a bigger size.`};return null}
