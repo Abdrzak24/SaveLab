@@ -249,6 +249,11 @@ body.drawing #svg{cursor:crosshair;touch-action:none}
 .pmin{position:absolute;top:3px;right:3px;width:22px;height:22px;line-height:20px;border-radius:50%;background:#ef4444;color:#fff;font-size:16px;font-weight:700;text-align:center;z-index:2}
 #ptoast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111827ee;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:120;opacity:0;pointer-events:none;transition:opacity .2s;max-width:86vw;text-align:center}#ptoast.on{opacity:1}
 .iss.info{border-left-color:#2563eb}.lgrow{margin:0 0 6px}#mdb .tip{color:var(--mut);font-size:13px;margin-top:10px}
+.szc{display:inline-flex;align-items:center;gap:2px;margin-left:6px;padding-left:8px;border-left:1px solid var(--bd)}
+#ctx .szc button{min-width:30px;padding:0 8px;font-size:15px;font-weight:700}
+#szin{width:56px;height:28px;box-sizing:border-box;text-align:center;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:12px;-moz-appearance:textfield}
+#szin::-webkit-inner-spin-button,#szin::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.szc span{font-size:12px;color:var(--mut)}
+@media (max-width:820px),(max-height:520px){#szin{font-size:16px;height:32px}}
 </style></head><body>
 <div id="app">
 <header id="tb">
@@ -329,6 +334,8 @@ const ASEL={a:c=>'a',lit:c=>c.lit?'on':'off',on:c=>c.s.on?'on':'off',pos:c=>c.ty
 const mmShow=c=>{const r=String(c.rd||'---').replace(' V','V').replace(' A','A').replace(/ .*$/,'');return r.replace(/[&<>]/g,'')};
 function artOf(c){const a=ART[c.type];if(!a)return null;const f=ASEL[a.k];let v=null;try{v=a.v[f(c)]}catch(e){}const o=v||a.v[a.d];return c.type=='mm'&&typeof o=='string'?o.replace('>230.0</text>','>'+mmShow(c)+'</text>'):o}
 const COARSE=matchMedia('(pointer:coarse)').matches,SC=1.5,TR=COARSE?13:10;let probe=0,pr=[],dcb=null,SUN=80,SPEED=60;let SUP={v:230,f:50},R={V:0,I:0,P:0},Wh=0;
+/* Component size: every part can be made bigger without limit; the smallest allowed size is SZMIN (0.8 = 80%). Change SZMIN to set a different minimum. */
+const SZMIN=0.8,CSC=c=>SC*Math.max(SZMIN,+c.scl||1);
 const P=(d,st='')=>`<path class="s" d="${d}" style="${st}"/>`;
 const dot=(x,y)=>`<circle cx="${x}" cy="${y}" r="2.5" fill="currentColor"/>`;
 const plate=(lab,hi)=>`<rect x="-30" y="-27" width="60" height="54" rx="7" fill="url(#pl)" stroke="#b8978a" stroke-width="2"/><rect x="-26" y="-23" width="52" height="46" rx="5" fill="#fbf5f1" stroke="#d9bfb3"/><circle cx="-23" cy="-20" r="2" fill="#b8978a"/><circle cx="23" cy="20" r="2" fill="#b8978a"/><rect x="-10" y="-15" width="20" height="30" rx="3" fill="#f1e4dc" stroke="#c9a79a"/><rect x="-10" y="${hi?-15:0}" width="20" height="15" rx="3" fill="#a8806f" opacity=".5"/><text class="lb" y="4" style="font-size:9px">${lab}</text>`;
@@ -501,7 +508,7 @@ const restore=s=>{const o=JSON.parse(s);comps=o.comps;wires=o.wires;nid=o.nid;sh
 const mk=(type,x=0,y=0)=>({id:'c'+nid++,type,x,y,rot:0,mode:null,s:clone(TY[type].s)});
 const rotp=(x,y,r,ox,oy)=>{for(let i=0;i<r;i++){const t=x;x=-y;y=t}return[x+ox,y+oy]};
 const byId=id=>comps.find(c=>c.id==id);
-const tpos=s=>{const[i,n]=s.split(':'),c=byId(i);return rotp(...TY[c.type].t[n].slice(0,2).map(v=>v*SC),c.rot,c.x,c.y)};
+const tpos=s=>{const[i,n]=s.split(':'),c=byId(i);return rotp(...TY[c.type].t[n].slice(0,2).map(v=>v*CSC(c)),c.rot,c.x,c.y)};
 const SN=v=>grid?Math.round(v/15)*15:Math.round(v);
 function log(m){const l=$('#log');l.innerHTML=`<div>${new Date().toTimeString().slice(0,8)} ${m}</div>`+l.innerHTML;while(l.children.length>30)l.lastChild.remove()}
 /* ---------- simulation ---------- */
@@ -674,7 +681,7 @@ async function sendFB(){const m=$('#fm').value.trim(),S=t=>{$('#fs').textContent
  if(FB_WA){S('Opening WhatsApp…');const wu='https://wa.me/'+String(FB_WA).replace(/\D/g,'')+'?text='+encodeURIComponent(t2);if(!window.open(wu,'_blank'))location.href=wu;return}
  try{if(navigator.share){await navigator.share({title:'SaveLab feedback',text:t});return}}catch(e){return}
  try{await navigator.clipboard.writeText(t);S('Copied! Paste it into a message to the developer.')}catch(e){S('Could not send. Ask the developer to set up the feedback link.')}}
-function fit(){const r=$('#svg').getBoundingClientRect();if(!comps.length||!r.width){view={x:30,y:30,z:1};applyView();return}let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;comps.forEach(c=>{const T=TY[c.type],o=c.rot%2,w=(o?T.h:T.w)*SC/2+15,q=(o?T.w:T.h)*SC/2+35;x0=Math.min(x0,c.x-w);x1=Math.max(x1,c.x+w);y0=Math.min(y0,c.y-q);y1=Math.max(y1,c.y+q)});const z=Math.min(1,Math.max(.3,Math.min(r.width/(x1-x0),r.height/(y1-y0))*.95));view.z=z;view.x=r.width/2-z*(x0+x1)/2;view.y=r.height/2-z*(y0+y1)/2;applyView()}
+function fit(){const r=$('#svg').getBoundingClientRect();if(!comps.length||!r.width){view={x:30,y:30,z:1};applyView();return}let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;comps.forEach(c=>{const T=TY[c.type],o=c.rot%2,w=(o?T.h:T.w)*CSC(c)/2+15,q=(o?T.w:T.h)*CSC(c)/2+35;x0=Math.min(x0,c.x-w);x1=Math.max(x1,c.x+w);y0=Math.min(y0,c.y-q);y1=Math.max(y1,c.y+q)});const z=Math.min(1,Math.max(.3,Math.min(r.width/(x1-x0),r.height/(y1-y0))*.95));view.z=z;view.x=r.width/2-z*(x0+x1)/2;view.y=r.height/2-z*(y0+y1)/2;applyView()}
 function sim(){
  comps.forEach(c=>{c.lit=0;c.hot=0;c.flow=0;c.low=0;if(c.type=='relay'&&!running)c.s.on=0});wires.forEach(w=>{w.live=0;w.flow=0});R={V:0,I:0,P:0,dc:0,pv:0};
  if(!running){comps.forEach(c=>{if(c.type=='mm')c.rd=mmRead(c,null)});meter();return}
@@ -710,15 +717,15 @@ function photoArt(c){const T=TY[c.type],sd=Math.max(60,Math.min(92,Math.min(T.w,
  if(live&&c.lit)g+=`<circle cx="${h-6}" cy="${-h+6}" r="3.6" fill="#22c55e" stroke="#fff" stroke-width="1.2" pointer-events="none"/>`;
  return g}
 function body(c,m){const T=TY[c.type];return m=='sch'?T.sch(c):Object.values(T.t).map(([x,y])=>tax(T,x,y)=='v'?`<path d="M${x} ${y}V${Math.sign(y)*(T.ly||T.lx)}" stroke="#6b7280" stroke-width="3"/>`:`<path d="M${x} ${y}H${Math.sign(x)*T.lx}" stroke="#6b7280" stroke-width="3"/>`).join('')+(artOf(c)||(PH[c.type]?photoArt(c):T.real(c)))}
-function drawC(c){const T=TY[c.type],m=c.mode||gmode,odd=c.rot%2,eh=odd?T.w:T.h;let h=`<g data-id="${c.id}" data-ty="${c.type}"><g transform="translate(${c.x} ${c.y}) rotate(${c.rot*90}) scale(${SC})">`;
+function drawC(c){const T=TY[c.type],m=c.mode||gmode,odd=c.rot%2,eh=odd?T.w:T.h;let h=`<g data-id="${c.id}" data-ty="${c.type}"><g transform="translate(${c.x} ${c.y}) rotate(${c.rot*90}) scale(${CSC(c)})">`;
  h+=body(c,m)+`<rect class="body" x="${-T.w/2}" y="${-T.h/2}" width="${T.w}" height="${T.h}"/>`;
  if(sel==c.id)h+=`<rect x="${-T.w/2-2}" y="${-T.h/2-2}" width="${T.w+4}" height="${T.h+4}" rx="6" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="5 4" pointer-events="none"/>`;
  h+=Object.entries(T.t).map(([n,[x,y,k]])=>{const id=c.id+':'+n,w=CT[id],hit=`<circle class="term" data-t="${id}" cx="${x}" cy="${y}" r="${TR}"/>`;
   if(m=='sch')return `<circle cx="${x}" cy="${y}" r="${w?5:4}" fill="${w||KC[k]}" stroke="${w?'#fff':'#111'}" stroke-width="${w?1.6:1}" pointer-events="none"/>`+hit;
   const ring=w||(k?KC[k]:'');
   return `<g pointer-events="none" transform="translate(${x} ${y}) scale(.7) translate(${-x} ${-y})"><circle cx="${x}" cy="${y}" r="8.6" fill="url(#tcu)" stroke="#7c2d12" stroke-width="1"/>${ring?`<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="${ring}" stroke-width="2.6"/>`:''}<circle cx="${x}" cy="${y}" r="3.9" fill="#2a1a0e" stroke="#e7a25b" stroke-width=".8"/><path d="M${x-2.8} ${y+.8}L${x+2.8} ${y-.8}" stroke="#9ca3af" stroke-width="1.1"/></g>`+hit}).join('')+'</g>';
- h+=`<text class="lb" x="${c.x}" y="${c.y+eh*SC/2+14}">${c.type=='note'?'':T.n}${c.s.rate?' '+c.s.rate+'A':''}${c.s.dead?' ✖':''}${c.s.leak?' ⚡':''}${c.low?' ↓V':''}</text>`;
- if(m=='hyb'){const bh=.6*(T.h+10);h+=`<g transform="translate(${c.x} ${c.y-eh*SC/2-bh/2-3}) scale(.6)" pointer-events="none" style="color:#111"><rect x="-50" y="${-(T.h+10)/2}" width="100" height="${T.h+10}" rx="8" fill="#fff" stroke="#9ca3af" stroke-width="2"/>${T.sch(c)}</g>`}
+ h+=`<text class="lb" x="${c.x}" y="${c.y+eh*CSC(c)/2+14}">${c.type=='note'?'':T.n}${c.s.rate?' '+c.s.rate+'A':''}${c.s.dead?' ✖':''}${c.s.leak?' ⚡':''}${c.low?' ↓V':''}</text>`;
+ if(m=='hyb'){const bh=.6*(T.h+10);h+=`<g transform="translate(${c.x} ${c.y-eh*CSC(c)/2-bh/2-3}) scale(.6)" pointer-events="none" style="color:#111"><rect x="-50" y="${-(T.h+10)/2}" width="100" height="${T.h+10}" rx="8" fill="#fff" stroke="#9ca3af" stroke-width="2"/>${T.sch(c)}</g>`}
  return h+'</g>'}
 const tax=(T,x,y)=>Math.abs(x)/(T.w/2)>=Math.abs(y)/(T.h/2)?'h':'v';
 function tdir(s){const[i,n]=s.split(':'),c=byId(i),T=TY[c.type],[x,y]=T.t[n];let d=tax(T,x,y)=='h'?[Math.sign(x)||1,0]:[0,Math.sign(y)||1];for(let k=0;k<c.rot;k++)d=[-d[1],d[0]];return d}
@@ -781,7 +788,7 @@ function pal(full=true){const P=$('#pal');
   if(gmode!='sch'&&!PH[t]&&!ART[t]){const im=new Image();im.onload=()=>{if(s.isConnected&&gmode!='sch'&&!PH[t]&&!ART[t])s.innerHTML=`<image href="icons/${t}.svg" x="-54" y="-54" width="108" height="108"/>`};im.src='icons/'+t+'.svg'}})}
 /* ---------- editing ---------- */
 function addC(t,x,y){push();const c=mk(t,SN(x),SN(y));comps.push(c);sel=c.id;selW=null;after()}
-function toggle(c,e){const n=GANG[c.type];if(n||c.type=='db'||(MP[c.type]&&MP[c.type].kind=='fu')){const[x,y]=wpt(e);let lx=x-c.x,ly=y-c.y;for(let i=0;i<c.rot;i++){const t=lx;lx=ly;ly=-t}lx/=SC;ly/=SC;if(n){const rw=n==4?16:20,pw=n*rw+8,i=Math.min(n-1,Math.max(0,Math.floor((lx+pw/2-4)/rw)));gg(c)[i]^=1}else if(c.type=='db'){const sch=(c.mode||gmode)=='sch',i=sch?(ly<-30?0:1):(lx<-2?0:1);c.s.b[i]^=1}else{const m=MP[c.type],i=Math.min(m.n-1,Math.max(0,Math.round(lx/24+(m.n-1)/2)));c.s.bl[i]^=1}after();return}const a=ACTS[c.type];if(a&&!NOCLICK[c.type]){a(c)[0][1](c);after()}}
+function toggle(c,e){const n=GANG[c.type];if(n||c.type=='db'||(MP[c.type]&&MP[c.type].kind=='fu')){const[x,y]=wpt(e);let lx=x-c.x,ly=y-c.y;for(let i=0;i<c.rot;i++){const t=lx;lx=ly;ly=-t}lx/=CSC(c);ly/=CSC(c);if(n){const rw=n==4?16:20,pw=n*rw+8,i=Math.min(n-1,Math.max(0,Math.floor((lx+pw/2-4)/rw)));gg(c)[i]^=1}else if(c.type=='db'){const sch=(c.mode||gmode)=='sch',i=sch?(ly<-30?0:1):(lx<-2?0:1);c.s.b[i]^=1}else{const m=MP[c.type],i=Math.min(m.n-1,Math.max(0,Math.round(lx/24+(m.n-1)/2)));c.s.bl[i]^=1}after();return}const a=ACTS[c.type];if(a&&!NOCLICK[c.type]){a(c)[0][1](c);after()}}
 let _lt=null;
 function lockToast(m){let t=document.getElementById('lkt');if(!t){t=document.createElement('div');t.id='lkt';t.setAttribute('role','status');document.body.appendChild(t)}t.textContent=m;t.classList.add('show');clearTimeout(_lt);_lt=setTimeout(()=>t.classList.remove('show'),3400);log(m)}
 function lockSay(w){lockToast('🔒 View-only lock is on – unlock it to '+w+'. You can still press Run, flip switches and trip breakers.')}
@@ -965,13 +972,13 @@ function checkView(){const T=UIS[LANG],lg=`<div class="lgrow"><label class="swt"
 document.addEventListener('change',e=>{if(e.target&&e.target.id=='lgsw'){LANG=e.target.checked?'so':'en';try{localStorage.setItem('hlang',LANG)}catch(x){}checkView();mkUI()}});
 function showProblem(i,all){mkr={i,all:!!all};$('#md').close();mkUI();render();focusMk()}
 function anchorOf(t){try{if(t.k=='w'){const w=wires.find(w=>w.id==t.id);if(!w)return null;const[a,b]=tpos(w.a),[c,d]=tpos(w.b);return[(a+c)/2+16,(b+d)/2]}
- if(t.k=='c'){const c=byId(t.id);if(!c)return null;const Y=TY[c.type];return[c.x,c.y-(c.rot%2?Y.w:Y.h)*SC/2-18]}
+ if(t.k=='c'){const c=byId(t.id);if(!c)return null;const Y=TY[c.type];return[c.x,c.y-(c.rot%2?Y.w:Y.h)*CSC(c)/2-18]}
  const[x,y]=tpos(t.id);return[x,y-22]}catch(e){return null}}
 function marksSVG(){if(!mkr)return'';const list=mkr.all?chk.map((_,i)=>i):[mkr.i];let h='<g id="mks" pointer-events="none">';
  list.forEach(i=>{const it=chk[i];if(!it)return;
   it.tg.forEach(t=>{try{
    if(t.k=='w'){const w=wires.find(w=>w.id==t.id);if(w)h+=`<path d="${wd(w)}" fill="none" stroke="#ef4444" stroke-width="13" stroke-linecap="round" class="mkp"/>`}
-   else if(t.k=='c'){const c=byId(t.id);if(c){const Y=TY[c.type];h+=`<g transform="translate(${c.x} ${c.y}) rotate(${c.rot*90}) scale(${SC})"><rect x="${-Y.w/2-5}" y="${-Y.h/2-5}" width="${Y.w+10}" height="${Y.h+10}" rx="8" fill="#ef4444" fill-opacity=".14" stroke="#ef4444" stroke-width="2.5" class="mkp"/></g>`}}
+   else if(t.k=='c'){const c=byId(t.id);if(c){const Y=TY[c.type];h+=`<g transform="translate(${c.x} ${c.y}) rotate(${c.rot*90}) scale(${CSC(c)})"><rect x="${-Y.w/2-5}" y="${-Y.h/2-5}" width="${Y.w+10}" height="${Y.h+10}" rx="8" fill="#ef4444" fill-opacity=".14" stroke="#ef4444" stroke-width="2.5" class="mkp"/></g>`}}
    else{const[x,y]=tpos(t.id);h+=`<circle cx="${x}" cy="${y}" r="14" fill="#ef4444" fill-opacity=".2" stroke="#ef4444" stroke-width="3" class="mkp"/>`}}catch(e){}});
   const p=it.tg.map(anchorOf).find(Boolean);if(p)h+=`<g transform="translate(${p[0]} ${p[1]})"><circle r="11" fill="#ef4444" stroke="#fff" stroke-width="1.5"/><text class="lt" y="4" style="font-size:12px">${i+1}</text></g>`});
  return h+'</g>'}
@@ -983,7 +990,7 @@ function mkUI(){const b=$('#pbar');if(!mkr||(!mkr.all&&!chk[mkr.i])){b.hidden=tr
  b.innerHTML=h;b.hidden=false}
 function focusMk(){if(!mkr)return;const its=mkr.all?chk:[chk[mkr.i]],pts=[];
  its.forEach(it=>it&&it.tg.forEach(t=>{try{if(t.k=='w'){const w=wires.find(w=>w.id==t.id);if(w)pts.push(tpos(w.a),tpos(w.b))}
-  else if(t.k=='c'){const c=byId(t.id);if(c){const Y=TY[c.type],o=c.rot%2,hw=(o?Y.h:Y.w)*SC/2+8,hh=(o?Y.w:Y.h)*SC/2+30;pts.push([c.x-hw,c.y-hh],[c.x+hw,c.y+hh])}}
+  else if(t.k=='c'){const c=byId(t.id);if(c){const Y=TY[c.type],o=c.rot%2,hw=(o?Y.h:Y.w)*CSC(c)/2+8,hh=(o?Y.w:Y.h)*CSC(c)/2+30;pts.push([c.x-hw,c.y-hh],[c.x+hw,c.y+hh])}}
   else pts.push(tpos(t.id))}catch(e){}}));
  if(!pts.length)return;const r=$('#svg').getBoundingClientRect(),bh=$('#pbar').offsetHeight+16,aw=r.width,ah=Math.max(120,r.height-bh),
   x0=Math.min(...pts.map(p=>p[0]))-40,x1=Math.max(...pts.map(p=>p[0]))+40,y0=Math.min(...pts.map(p=>p[1]))-40,y1=Math.max(...pts.map(p=>p[1]))+40;
@@ -1128,7 +1135,7 @@ setInterval(()=>{const now=performance.now(),dt=Math.min(1,(now-lastTick)/1000);
   if(h>=1){d.trip();HEAT[d.id]=0;ch=1;WHYSET(d.c.id,'err','Tripped slowly: it carried '+d.i.toFixed(1)+' A (about '+x.toFixed(2)+'× its '+d.rate+' A rating) for too long – a thermal trip, curve '+d.cv+'. Reduce the load, then turn it back ON.');log('⚠ '+d.name+' tripped (thermal, curve '+d.cv+', '+x.toFixed(2)+'× rated current)')}});
  Object.keys(HEAT).forEach(k=>{if(!seen[k])delete HEAT[k]});
  if(ch)after();else heatDraw()},250);
-function heatDraw(){const g=$('#heatg');if(!g)return;let h='';Object.entries(HEAT).forEach(([id,v])=>{if(v<.02)return;const c=byId(id.split('#')[0]);if(!c)return;const T=TY[c.type],eh=(c.rot%2?T.w:T.h)*SC;h+=`<rect x="${c.x-20}" y="${c.y-eh/2-17}" width="40" height="5" rx="2.5" fill="#e5e7eb" stroke="#9ca3af" stroke-width=".5"/><rect x="${c.x-20}" y="${c.y-eh/2-17}" width="${(40*Math.min(1,v)).toFixed(1)}" height="5" rx="2.5" fill="${v>.7?'#dc2626':'#f59e0b'}"/>`});g.innerHTML=h}
+function heatDraw(){const g=$('#heatg');if(!g)return;let h='';Object.entries(HEAT).forEach(([id,v])=>{if(v<.02)return;const c=byId(id.split('#')[0]);if(!c)return;const T=TY[c.type],eh=(c.rot%2?T.w:T.h)*CSC(c);h+=`<rect x="${c.x-20}" y="${c.y-eh/2-17}" width="40" height="5" rx="2.5" fill="#e5e7eb" stroke="#9ca3af" stroke-width=".5"/><rect x="${c.x-20}" y="${c.y-eh/2-17}" width="${(40*Math.min(1,v)).toFixed(1)}" height="5" rx="2.5" fill="${v>.7?'#dc2626':'#f59e0b'}"/>`});g.innerHTML=h}
 /* ---------- cables: current, length, voltage drop ---------- */
 function wlen(w){const q=wpts(w,LN[w.id]||0);let L=0;for(let i=1;i<q.length;i++)L+=Math.hypot(q[i][0]-q[i-1][0],q[i][1]-q[i-1][1]);return L/15*CABM}
 const wsz=w=>w.sz||CABDEF;
@@ -1153,11 +1160,11 @@ const _an=analyze;analyze=function(){const o=_an();if(!o||!PRO||!running)return 
 /* ---------- overlays on the canvas ---------- */
 const _render=render;render=function(){_render();xoverlay()};
 function xoverlay(){const vp=$('#vp');if(!vp)return;let h='';
- msel.forEach(id=>{const c=byId(id);if(!c){msel.delete(id);return}const T=TY[c.type],o=c.rot%2,w=(o?T.h:T.w)*SC,hh=(o?T.w:T.h)*SC;h+=`<rect x="${c.x-w/2-4}" y="${c.y-hh/2-4}" width="${w+8}" height="${hh+8}" rx="8" fill="rgba(37,99,235,.08)" stroke="#2563eb" stroke-width="2" stroke-dasharray="5 4" pointer-events="none"/>`});
- comps.forEach(c=>{if(!c.label||c.type=='note')return;const T=TY[c.type],eh=(c.rot%2?T.w:T.h)*SC;h+=`<text class="lb" x="${c.x}" y="${c.y+eh/2+28}" style="font-weight:700;fill:var(--lblc,#111827)" pointer-events="none">${XESC(c.label)}</text>`});
+ msel.forEach(id=>{const c=byId(id);if(!c){msel.delete(id);return}const T=TY[c.type],o=c.rot%2,w=(o?T.h:T.w)*CSC(c),hh=(o?T.w:T.h)*CSC(c);h+=`<rect x="${c.x-w/2-4}" y="${c.y-hh/2-4}" width="${w+8}" height="${hh+8}" rx="8" fill="rgba(37,99,235,.08)" stroke="#2563eb" stroke-width="2" stroke-dasharray="5 4" pointer-events="none"/>`});
+ comps.forEach(c=>{if(!c.label||c.type=='note')return;const T=TY[c.type],eh=(c.rot%2?T.w:T.h)*CSC(c);h+=`<text class="lb" x="${c.x}" y="${c.y+eh/2+28}" style="font-weight:700;fill:var(--lblc,#111827)" pointer-events="none">${XESC(c.label)}</text>`});
  if(PRO&&running){wires.forEach(w=>{const p=PROW[w.id];if(p&&p.util>1)h+=`<path d="${wd(w)}" fill="none" stroke="#ef4444" stroke-width="10" opacity=".35" stroke-linecap="round" pointer-events="none"/>`});
-  comps.forEach(c=>{const v=PROV[c.id];if(!v)return;const T=TY[c.type],eh=(c.rot%2?T.w:T.h)*SC,col=v.pct>5?'#dc2626':v.pct>3?'#d97706':'#16a34a';h+=`<text class="lb" x="${c.x}" y="${c.y-eh/2-4}" style="font-weight:700;fill:${col}" pointer-events="none">−${v.pct.toFixed(1)} %</text>`})}
- Object.keys(WHY).forEach(id=>{const c=byId(id);if(c&&!whyValid(c))delete WHY[id]});comps.forEach(c=>{if(!((WHY[c.id]&&whyValid(c))||(c.s.dead&&LOADS[c.type])||(running&&c.type=='motor3'&&c.low)))return;const T=TY[c.type],o=c.rot%2,w=(o?T.h:T.w)*SC,hh=(o?T.w:T.h)*SC;h+=`<g class="wbadge" pointer-events="none"><circle cx="${c.x+w/2-2}" cy="${c.y-hh/2+2}" r="9" fill="#dc2626" stroke="#fff" stroke-width="2"/><text x="${c.x+w/2-2}" y="${c.y-hh/2+6}" text-anchor="middle" style="font:700 12px sans-serif;fill:#fff">!</text></g>`});
+  comps.forEach(c=>{const v=PROV[c.id];if(!v)return;const T=TY[c.type],eh=(c.rot%2?T.w:T.h)*CSC(c),col=v.pct>5?'#dc2626':v.pct>3?'#d97706':'#16a34a';h+=`<text class="lb" x="${c.x}" y="${c.y-eh/2-4}" style="font-weight:700;fill:${col}" pointer-events="none">−${v.pct.toFixed(1)} %</text>`})}
+ Object.keys(WHY).forEach(id=>{const c=byId(id);if(c&&!whyValid(c))delete WHY[id]});comps.forEach(c=>{if(!((WHY[c.id]&&whyValid(c))||(c.s.dead&&LOADS[c.type])||(running&&c.type=='motor3'&&c.low)))return;const T=TY[c.type],o=c.rot%2,w=(o?T.h:T.w)*CSC(c),hh=(o?T.w:T.h)*CSC(c);h+=`<g class="wbadge" pointer-events="none"><circle cx="${c.x+w/2-2}" cy="${c.y-hh/2+2}" r="9" fill="#dc2626" stroke="#fff" stroke-width="2"/><text x="${c.x+w/2-2}" y="${c.y-hh/2+6}" text-anchor="middle" style="font:700 12px sans-serif;fill:#fff">!</text></g>`});
  h+='<g id="heatg" pointer-events="none"></g>';vp.insertAdjacentHTML('beforeend',h);heatDraw()}
 /* ---------- Learn hints ---------- */
 const TIPS={src:'Supplies the circuit. L = live (red), N = neutral (blue), E = earth (green).',mcb:'Cuts the circuit on overload or short circuit. Put it on the live wire.',rcd:'Trips when current leaks to earth. Live and neutral both pass through it.',rcbo:'An RCD and an MCB in one device.',sw1:'Always switch the live wire, never the neutral. Tap the switch to toggle it.',sw2:'Two of these control one lamp from two places.',swi:'Goes between two 2-way switches to control a lamp from three places.',lamp:'Connect it between live and neutral.',sock:'Connect L, N and E (earth). Protect it with an RCD.',fuse:'Melts and opens the circuit when the current is too high.',motor:'Needs live and neutral. It spins when powered.',oven:'A big load (about 3 kW) – it needs a strong breaker.',heater:'A big load (about 2 kW).',src3:'Three live phases (L1–L3), neutral and earth. 230 V phase to neutral, 400 V between phases.',motor3:'Connect U, V, W to L1, L2, L3 – usually through a 3-pole breaker.',mcb3:'One pole per phase. All three open together.',note:'Use Edit text to change what it says.',batt:'Stores solar energy. Use a charge controller between panel and battery.',pv:'Makes DC power from sunlight. Change the sun level in Meters & solar.',mppt:'Charge controller: panel on the PV side, battery on the BAT side.',inv:'Turns battery DC into AC.',meter:'Counts energy used, in kWh.',db:'Distribution board: splits one supply into several protected circuits.',timer:'Turns itself off after 10 seconds.',pb:'Push button – closed only while you hold it.',relay:'A switch operated by a small control current.'};
@@ -1277,7 +1284,7 @@ function saveBlob(b,n){const u=URL.createObjectURL(b),l=document.createElement('
 async function inlineImgs(root){const ims=[...root.querySelectorAll('image')];await Promise.all(ims.map(async im=>{const h=im.getAttribute('href')||im.getAttributeNS('http://www.w3.org/1999/xlink','href');if(!h||h.startsWith('data:'))return;try{const b=await (await fetch(h)).blob(),u=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});im.setAttribute('href',u)}catch(e){}}))}
 async function diagramImage(scale){const keep={sel,selW,mk:mkr,ms:msel};sel=selW=null;mkr=null;msel=new Set();let vp;try{render();vp=$('#vp').cloneNode(true)}finally{sel=keep.sel;selW=keep.selW;mkr=keep.mk;msel=keep.ms;render()}
  ['#bgr','#pv','#snap','#heatg','#mks','#selbox','.wbadge','.armbox'].forEach(q=>vp.querySelectorAll(q).forEach(n=>n.remove()));vp.querySelectorAll('.hit,.term,.flow').forEach(n=>n.remove());await inlineImgs(vp);
- let bb=[1e9,1e9,-1e9,-1e9];comps.forEach(c=>{const T=TY[c.type],o=c.rot%2,w=(o?T.h:T.w)*SC/2,h=(o?T.w:T.h)*SC/2;bb=[Math.min(bb[0],c.x-w),Math.min(bb[1],c.y-h),Math.max(bb[2],c.x+w),Math.max(bb[3],c.y+h+40)]});
+ let bb=[1e9,1e9,-1e9,-1e9];comps.forEach(c=>{const T=TY[c.type],o=c.rot%2,w=(o?T.h:T.w)*CSC(c)/2,h=(o?T.w:T.h)*CSC(c)/2;bb=[Math.min(bb[0],c.x-w),Math.min(bb[1],c.y-h),Math.max(bb[2],c.x+w),Math.max(bb[3],c.y+h+40)]});
  wires.forEach(w=>wpts(w,LN[w.id]||0).forEach(p=>{bb=[Math.min(bb[0],p[0]),Math.min(bb[1],p[1]),Math.max(bb[2],p[0]),Math.max(bb[3],p[1])]}));
  const pad=26,x=bb[0]-pad,y=bb[1]-pad-22,w=bb[2]-bb[0]+2*pad,h=bb[3]-bb[1]+2*pad+22,sc=Math.min(scale,6000/Math.max(w,h)),css='.s{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.lb{font:11px sans-serif;fill:#374151;text-anchor:middle}.lt{font:600 9px sans-serif;fill:#fff;text-anchor:middle}.body{fill:transparent}';
  const svgT=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${x} ${y} ${w} ${h}" width="${Math.round(w*sc)}" height="${Math.round(h*sc)}" style="color:#111"><style>${css}</style><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff"/><text x="${x+12}" y="${y+18}" style="font:600 12px sans-serif;fill:#6b7280">SaveLab · ${new Date().toLocaleDateString('en-GB')}</text>${vp.innerHTML}</svg>`;
@@ -1502,11 +1509,11 @@ TY.mm={n:'Multimeter',w:68,h:108,lx:0,s:{m:'ACV',pr:null},t:{},sch:mmArt,real:mm
 ACTS.mm=c=>[];NOCLICK.mm=1;
 Object.assign(TIPS,{mm:'Drag the red and black probe tips onto the points you want to measure. Tap the dial (or use the list below) to choose what it measures.',res:'Pick a value in the list. Measure it with the multimeter in Ω mode.',cap:'Pick a value in the list. Measure it with the multimeter in capacitance mode.',diode:'Current flows from A (anode) to K (the silver band). Try the multimeter diode test both ways round.'});
 /* ---------- probe positions ---------- */
-const mmJack=(c,k)=>rotp(JACK[k][0]*SC,JACK[k][1]*SC,c.rot,c.x,c.y);
+const mmJack=(c,k)=>rotp(JACK[k][0]*CSC(c),JACK[k][1]*CSC(c),c.rot,c.x,c.y);
 function nearWire(w,x,y){const q=wpts(w,LN[w.id]||0);let best=null;for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1,u=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/L2)),px=a[0]+u*dx,py=a[1]+u*dy,d=Math.hypot(px-x,py-y);if(!best||d<best.d)best={x:px,y:py,d}}return best}
 /* the three holes of a socket are probe points: right = live (only when its switch is ON), left = neutral, top = earth */
 const HOLES={hL:[10.8,13.7],hN:[-10.8,13.7],hE:[0,-2.8]};
-const holeWorld=(c,h)=>rotp(HOLES[h][0]*SC,HOLES[h][1]*SC,c.rot,c.x,c.y);
+const holeWorld=(c,h)=>rotp(HOLES[h][0]*CSC(c),HOLES[h][1]*CSC(c),c.rot,c.x,c.y);
 const holeM=t=>String(t).match(/^(.+):h([LNE])$/);
 function mmNet(f,t){const m=holeM(t);if(!m)return f(t);const c=byId(m[1]);if(!c)return f(t);if(m[2]=='L'&&c.s.on===0)return m[1]+':hLdead';return f(m[1]+':'+m[2])}
 const linkT=t=>{const m=holeM(t);if(!m)return t;const c=byId(m[1]);return(m[2]=='L'&&c&&c.s.on===0)?m[1]+':hLdead':m[1]+':'+m[2]};
@@ -1524,8 +1531,8 @@ cleanOld();
 /* ---------- drawing the leads and probe tips ---------- */
 let MMSNAP=null;
 function mmOverlay(c){mmFix(c);let h='';const T=TY.mm;
- const d=(c.rot%2?T.h:T.w)*SC;
- h+=`<circle cx="${c.x}" cy="${c.y+14*SC}" r="${19*SC}" fill="transparent" data-dial="${c.id}" style="cursor:pointer"/>`;
+ const d=(c.rot%2?T.h:T.w)*CSC(c);
+ h+=`<circle cx="${c.x}" cy="${c.y+14*CSC(c)}" r="${19*CSC(c)}" fill="transparent" data-dial="${c.id}" style="cursor:pointer"/>`;
  [['b','#363b44','#050505'],['r','#ef4444','#7f1d1d']].forEach(([k,col,edge])=>{const j=mmJack(c,k),[tx,ty]=mmPos(c,k),p=c.s.pr[k],dx=tx-j[0],dy=ty-j[1];
   const side=k=='r'?1:-1,c1=[j[0]+side*(70+Math.max(0,side*(j[0]-tx))*.15),j[1]+78],c2=[tx-dx*.12,ty-(70+Math.min(40,Math.abs(dy)*.15))];
   const path=`M${j[0]} ${j[1]}C${c1[0]} ${c1[1]} ${c2[0]} ${c2[1]} ${tx} ${ty-26}`;
@@ -1590,8 +1597,8 @@ svg.onpointerup=svg.onpointercancel=function(e){if(mdrag&&(mdrag.k=='tip'||mdrag
   return}
  return _pu5.call(this,e)};
 /* ---------- drawing hooks, bar, labels ---------- */
-const _render5=render;render=function(){cleanOld();_render5();let h='';comps.forEach(c=>{if(c.type=='sock')h+=`<g transform="translate(${c.x} ${c.y}) rotate(${c.rot*90}) scale(${SC})"><rect data-rocker="${c.id}" x="4" y="-27" width="23" height="25" fill="transparent" style="cursor:pointer"/></g>`;if(c.type=='mm')h+=mmOverlay(c);
-  if(c.type=='res'||c.type=='cap'){const T=TY[c.type],eh=(c.rot%2?T.w:T.h)*SC,txt=c.type=='res'?fOhmS(c.s.ohm||1000):fCap(c.s.cap||1e-6);h+=`<text class="lb" x="${c.x}" y="${c.y+eh/2+28}" style="font-weight:700;fill:var(--lblc,#111827)" pointer-events="none">${XESC(txt)}</text>`}});
+const _render5=render;render=function(){cleanOld();_render5();let h='';comps.forEach(c=>{if(c.type=='sock')h+=`<g transform="translate(${c.x} ${c.y}) rotate(${c.rot*90}) scale(${CSC(c)})"><rect data-rocker="${c.id}" x="4" y="-27" width="23" height="25" fill="transparent" style="cursor:pointer"/></g>`;if(c.type=='mm')h+=mmOverlay(c);
+  if(c.type=='res'||c.type=='cap'){const T=TY[c.type],eh=(c.rot%2?T.w:T.h)*CSC(c),txt=c.type=='res'?fOhmS(c.s.ohm||1000):fCap(c.s.cap||1e-6);h+=`<text class="lb" x="${c.x}" y="${c.y+eh/2+28}" style="font-weight:700;fill:var(--lblc,#111827)" pointer-events="none">${XESC(txt)}</text>`}});
  if(MMSNAP)h+=`<circle cx="${MMSNAP.x}" cy="${MMSNAP.y}" r="9" fill="rgba(34,197,94,.18)" stroke="#22c55e" stroke-width="2" pointer-events="none"/>`;
  if(h)$('#vp').insertAdjacentHTML('beforeend',h)};
 const _ui5=ui;ui=function(){_ui5();const c=sel&&byId(sel);if(!c||msel.size)return;let a='';
@@ -1633,7 +1640,7 @@ TIPS.sock='Tap the rocker to switch it. Red light = on and powered. Probe the ho
 
 /* ===== double-tap to move (like Simubus), free placement of new parts, steady pinch zoom ===== */
 let ARM=null,LASTTAP=null;
-const bboxOf=(c,m)=>{const T=TY[c.type],o=c.rot%2,hw=(o?T.h:T.w)*SC/2+(m||0),hh=(o?T.w:T.h)*SC/2+(m||0);return[c.x-hw,c.y-hh,c.x+hw,c.y+hh]};
+const bboxOf=(c,m)=>{const T=TY[c.type],o=c.rot%2,hw=(o?T.h:T.w)*CSC(c)/2+(m||0),hh=(o?T.w:T.h)*CSC(c)/2+(m||0);return[c.x-hw,c.y-hh,c.x+hw,c.y+hh]};
 function armAt(wx,wy,c){if(!moveOn){lockSay('move parts');return}
  const st=comps.filter(k=>{const b=bboxOf(k,6);return wx>=b[0]&&wx<=b[2]&&wy>=b[1]&&wy<=b[3]}).reverse();
  let t=c;if(st.length){const i=st.findIndex(k=>k.id==ARM);t=i>=0?st[(i+1)%st.length]:st[0]}
@@ -1700,5 +1707,19 @@ const _ui10=ui;ui=function(){syncRunLock();_ui10();document.body.classList.toggl
 pal(true);ui();render();proPanel();lessonCard();
 
 
-</script><script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+</script><script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))
+/* ---------- component size control (smallest 80%, no upper limit) ---------- */
+const szT=()=>msel.size?[...msel].map(byId).filter(Boolean):(sel&&byId(sel)?[byId(sel)]:[]);
+const szPct=c=>Math.round(Math.max(SZMIN,+c.scl||1)*100),szMin=()=>Math.round(SZMIN*100);
+function szCtl(){const t=szT(),x=$('#ctx');if(!t.length||!x)return;const p=szPct(t[0]),dis=moveOn?'':' disabled';
+ x.insertAdjacentHTML('beforeend',`<span class="szc" title="Component size – smallest ${szMin()}%, no limit when making it bigger"><button data-sz="-" aria-label="Smaller"${dis}${p<=szMin()?' disabled':''}>−</button><input id="szin" type="number" inputmode="numeric" min="${szMin()}" step="10" value="${p}" aria-label="Size in percent"${dis}><span>%</span><button data-sz="+" aria-label="Bigger"${dis}>+</button><button data-sz="r" aria-label="Reset size to 100%"${dis}>↺</button></span>`)}
+let szBusy=0;
+function szApply(p){if(szBusy)return;if(!moveOn)return lockSay('resize parts');const t=szT();if(!t.length)return;szBusy=1;
+ try{const mn=szMin();if(isNaN(p))p=100;if(p<mn){ptoast('Smallest size is '+mn+'%');p=mn}p=Math.min(Math.round(p),10000);
+  if(t.every(c=>szPct(c)==p)){ui();return}
+  push();t.forEach(c=>{if(p==100)delete c.scl;else c.scl=p/100});after()}finally{szBusy=0}}
+$('#ctx').addEventListener('click',e=>{const b=e.target.closest('[data-sz]');if(!b||b.disabled)return;const t=szT();if(!t.length)return;const k=b.dataset.sz,cur=szPct(t[0]);szApply(k=='+'?cur+10:k=='-'?cur-10:100)});
+$('#ctx').addEventListener('change',e=>{if(e.target.id=='szin')szApply(parseFloat(e.target.value))});
+const _uiSz=ui;ui=function(){_uiSz();szCtl()};
+</script>
 </body></html>
