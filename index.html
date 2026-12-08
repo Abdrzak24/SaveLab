@@ -513,7 +513,7 @@ const SN=v=>grid?Math.round(v/15)*15:Math.round(v);
 function log(m){const l=$('#log');l.innerHTML=`<div>${new Date().toTimeString().slice(0,8)} ${m}</div>`+l.innerHTML;while(l.children.length>30)l.lastChild.remove()}
 /* ---------- simulation ---------- */
 function links(c){const s=c.s,m=MP[c.type];if(m){const pl=Array.from({length:m.n},(_,i)=>['A'+(i+1),'B'+(i+1)]);if(m.kind=='fu')return pl.filter((_,i)=>!s.bl[i]);if(m.kind=='ov')return(s.__o?[]:pl).concat(s.tr?[['O1','O2']]:[['N1','N2']]);return s.on?pl:[]}switch(c.type){
- case'mm':return s.m=='A'?[['A','B']]:[];case'tup':case'tdn':return[['PE','SE']];case'jb':return[['L1','L2'],['N1','N2'],['E1','E2']];case'sw1':case'timer':return s.on?[['A','B']]:[];case'sw2g':case'sw3g':case'sw4g':return(s.g||[s.a|0,s.b|0]).map((v,i)=>v&&['IN','O'+(i+1)]).filter(Boolean);case'relay':return s.on?[['K1','K2']]:[];case'mppt':return[['PP','BP'],['PM','BM']];case'dciso':return s.on?[['PI','PO'],['MI','MO']]:[];
+ case'mm':return s.m=='A'?[['A','B']]:[];case'tup':case'tdn':return[['PE','SE']];case'jb':return[['L1','L2'],['N1','N2'],['E1','E2']];case'sw1':case'timer':return s.on?[['A','B']]:[];case'sw2g':case'sw3g':case'sw4g':return(s.g||[s.a|0,s.b|0]).map((v,i)=>v&&['IN','O'+(i+1)]).filter(Boolean);case'relay':return s.on?[['K1','K2']]:[];case'mc4p':case'mc4m':return[['A','B'],['A','C']];case'mppt':return[['PP','BP'],['PM','BM']];case'dciso':return s.on?[['PI','PO'],['MI','MO']]:[];
  case'sw2':return[['C',s.pos?'L2':'L1']];case'swi':return s.pos?[['A1','B2'],['A2','B1']]:[['A1','B1'],['A2','B2']];
  case'mcb':return s.on?[['A','B']]:[];case'fuse':return s.blown?[]:[['A','B']];
  case'rcd':case'rcbo':case'iso':case'cb':return s.on?[['LI','LO'],['NI','NO']]:[];case'meter':return[['LI','LO'],['NI','NO']];case'nbar':case'ebar':return[['A','B'],['A','C'],['A','D']];case'pb':return s.on?[['A','B']]:[];
@@ -722,7 +722,7 @@ function drawC(c){const T=TY[c.type],m=c.mode||gmode,odd=c.rot%2,eh=odd?T.w:T.h;
  if(sel==c.id)h+=`<rect x="${-T.w/2-2}" y="${-T.h/2-2}" width="${T.w+4}" height="${T.h+4}" rx="6" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="5 4" pointer-events="none"/>`;
  h+=Object.entries(T.t).map(([n,[x,y,k]])=>{const id=c.id+':'+n,w=CT[id],hit=`<circle class="term" data-t="${id}" cx="${x}" cy="${y}" r="${TR}"/>`;
   if(m=='sch')return `<circle cx="${x}" cy="${y}" r="${w?5:4}" fill="${w||KC[k]}" stroke="${w?'#fff':'#111'}" stroke-width="${w?1.6:1}" pointer-events="none"/>`+hit;
-  const ring=w||(k?KC[k]:'');
+  const ring=(k=='+'||k=='-')?KC[k]:(w||(k?KC[k]:''));
   return `<g pointer-events="none" transform="translate(${x} ${y}) scale(.7) translate(${-x} ${-y})"><circle cx="${x}" cy="${y}" r="8.6" fill="url(#tcu)" stroke="#7c2d12" stroke-width="1"/>${ring?`<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="${ring}" stroke-width="2.6"/>`:''}<circle cx="${x}" cy="${y}" r="3.9" fill="#2a1a0e" stroke="#e7a25b" stroke-width=".8"/><path d="M${x-2.8} ${y+.8}L${x+2.8} ${y-.8}" stroke="#9ca3af" stroke-width="1.1"/></g>`+hit}).join('')+'</g>';
  h+=`<text class="lb" x="${c.x}" y="${c.y+eh*CSC(c)/2+14}">${c.type=='note'?'':T.n}${c.s.rate?' '+c.s.rate+'A':''}${c.s.dead?' ✖':''}${c.s.leak?' ⚡':''}${c.low?' ↓V':''}</text>`;
  if(m=='hyb'){const bh=.6*(T.h+10);h+=`<g transform="translate(${c.x} ${c.y-eh*CSC(c)/2-bh/2-3}) scale(.6)" pointer-events="none" style="color:#111"><rect x="-50" y="${-(T.h+10)/2}" width="100" height="${T.h+10}" rx="8" fill="#fff" stroke="#9ca3af" stroke-width="2"/>${T.sch(c)}</g>`}
@@ -781,8 +781,8 @@ function after(){sim();render();ui();mkUI();pal(false);clearTimeout(svT);svT=set
 addEventListener('pagehide',()=>{if(svT)saveNow()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden'&&svT)saveNow()});
 let palKey='';
 function pal(full=true){const P=$('#pal');
- if(full||!P.children.length){const G=[['Sources',['src','src3','gen']],['Transformers',['tup','tdn']],['Instruments',['mm']],['Loads',['lamp','led','tube','fan','motor','motor3','heater','bell']],['Appliances',['ac','fridge','tv','washer','microwave','kettle','iron','pump','pc','oven','iphone']],['Switches',['sw1','sw2','sw2g','sw3g','sw4g','swi','pb','timer','relay']],['Sockets',['sock']],['Protection',['iso','mcb','mcb2','mcb3','mcb4','mcbk1','mcbk2','cb','mccb','mpcb','rcd','rcd2','rcd3','rcd4','rcbo','fuse','fuse2','fuse3','fuse4','disc3','disc4','ovl','ovl2']],['Distribution',['db','jb','meter','nbar','ebar']],['DC & Solar',['pv','batt','dcsrc','mppt','inv','dciso','dclamp','dcfan','usb','dcpump','dcfridge']],['Passive',['res','cap','diode']],['Annotations',['note']]];
-  P.innerHTML=G.map(([g,l])=>`<h3 style="grid-column:1/-1">${g}</h3>`+l.map(t=>`<button class="pi" data-g="${g}" data-ty="${t}" title="${TY[t].n}"><svg viewBox="-54 -54 108 108" data-ic="${t}"></svg>${TY[t].n}</button>`).join('')).join('')+`<h3 style="grid-column:1/-1">Wires</h3>`+[['L','Live','#c0392b'],['N','Neutral','#2563eb'],['E','Earth','#16a34a']].map(([k,n,col])=>`<button class="pi" data-g="Wires" data-wk="${k}"><svg viewBox="-54 -20 108 40"><path d="M-44 0H44" stroke="${col}" stroke-width="6"/>${k=='E'?'<path d="M-44 0H44" stroke="#facc15" stroke-width="6" stroke-dasharray="8 8"/>':''}</svg>${n}</button>`).join('');palFilter();palMark()}
+ if(full||!P.children.length){const G=[['Sources',['src','src3','gen']],['Transformers',['tup','tdn']],['Instruments',['mm']],['Loads',['lamp','led','tube','fan','motor','motor3','heater','bell']],['Appliances',['ac','fridge','tv','washer','microwave','kettle','iron','pump','pc','oven','iphone']],['Switches',['sw1','sw2','sw2g','sw3g','sw4g','swi','pb','timer','relay']],['Sockets',['sock']],['Protection',['iso','mcb','mcb2','mcb3','mcb4','mcbk1','mcbk2','cb','mccb','mpcb','rcd','rcd2','rcd3','rcd4','rcbo','fuse','fuse2','fuse3','fuse4','disc3','disc4','ovl','ovl2']],['Distribution',['db','jb','meter','nbar','ebar']],['DC & Solar',['pv','mc4p','mc4m','batt','dcsrc','mppt','inv','dciso','dclamp','dcfan','usb','dcpump','dcfridge']],['Passive',['res','cap','diode']],['Annotations',['note']]];
+  P.innerHTML=G.map(([g,l])=>`<h3 style="grid-column:1/-1">${g}</h3>`+l.filter(t=>TY[t]).map(t=>`<button class="pi" data-g="${g}" data-ty="${t}" title="${TY[t].n}"><svg viewBox="-54 -54 108 108" data-ic="${t}"></svg>${TY[t].n}</button>`).join('')).join('')+`<h3 style="grid-column:1/-1">Wires</h3>`+[['L','Live','#c0392b'],['N','Neutral','#2563eb'],['E','Earth','#16a34a']].map(([k,n,col])=>`<button class="pi" data-g="Wires" data-wk="${k}"><svg viewBox="-54 -20 108 40"><path d="M-44 0H44" stroke="${col}" stroke-width="6"/>${k=='E'?'<path d="M-44 0H44" stroke="#facc15" stroke-width="6" stroke-dasharray="8 8"/>':''}</svg>${n}</button>`).join('');palFilter();palMark()}
  const pk=gmode+'|'+P.children.length;if(!full&&pk==palKey)return;palKey=pk;
  P.querySelectorAll('[data-ic]').forEach(s=>{const t=s.dataset.ic,c={type:t,s:clone(TY[t].s),rot:0};s.innerHTML=(gmode!='sch'&&ART[t])?`<g transform="scale(${ART[t].z})">${artOf(c)}</g>`:body(c,gmode=='sch'?'sch':'real');
   if(gmode!='sch'&&!PH[t]&&!ART[t]){const im=new Image();im.onload=()=>{if(s.isConnected&&gmode!='sch'&&!PH[t]&&!ART[t])s.innerHTML=`<image href="icons/${t}.svg" x="-54" y="-54" width="108" height="108"/>`};im.src='icons/'+t+'.svg'}})}
@@ -916,7 +916,7 @@ const SOX={
 'Not working: it is broken (open circuit).':'Ma shaqaynayo: waa jabay (mareeg furan).','Use Repair to fix it.':'Isticmaal Repair si aad u hagaajiso.',
 'Switched off.':'Waa la damiyay (OFF).','Turn it ON to restore the power.':'Shid (ON) si korontada loo soo celiyo.',
 'Not running: only some of the 3 phases reach it.':'Ma shaqaynayo: qaar ka mid ah 3-ta phase ayaa gaaraya.','Check that L1, L2 and L3 are all connected.':'Hubi in L1, L2 iyo L3 dhammaantood la xiririyay.',
-'This looks like a series circuit (parts one after another).':'Tani waxay umuuqataa mareeg taxane ah (series) (qaybaha midba midka kale ka dambeeyo).','Switch to Pro mode in the ⚙ menu to simulate it.':'U beddel Pro mode liiska ⚙ si aad u simulate-garayso.',
+'Series circuit: these parts are wired one after another, so they share the supply voltage and each one gets only a part of it, which is why they stay dim or off.':'Mareeg taxane (series): qaybahan waa la isku xiray midba midka kale ka dambeeyo, sidaas darteed waxay wadaagaan voltage-ka isha, mid kastaana wuxuu helaa qayb keliya oo ka mid ah, taasoo ah sababta ay u daciifaan ama u dansan yihiin.','To give each part the full voltage, wire it straight across live and neutral (in parallel) instead of one after another.':'Si qayb kasta u hesho voltage-ka oo dhan, si toos ah ugu xir inta u dhaxaysa live iyo neutral (isbarbar – parallel), ha ku xirin midba midka kale ka dambeeyo.',
 'No current flows: its chain is broken somewhere – check the wires and switches it is in series with.':'Koronto ma socoto: silsiladdu meel ayay ka go’an tahay – hubi fiilooyinka iyo switch-yada ay taxanaha la leedahay.',
 'No power: it is not connected to the supply yet.':'Korontadu ma jirto: weli laguma xirin isha korontada.','Draw a red live wire and a blue neutral wire to it.':'U sawir fiilo live cas ah iyo fiilo neutral buluug ah.',
 'No power: its live terminal is not connected to the red live wire from the source.':'Korontadu ma jirto: terminal-kiisa kuma xirna fiilada liveka ee cas ee ka timi isha.',
@@ -952,10 +952,10 @@ function soS(s){if(!s)return s;if(SOX[s])return SOX[s];for(const[r,f]of SOR){con
 const itemTxt=x=>LANG!='so'?{m:x.msg,f:x.fix}:{m:x.nm?x.nm+' – '+soS(x.raw):soS(x.msg),f:soS(x.fix)};
 const sevIcon=s=>s=='err'?'✖':s=='info'?'ℹ':'⚠';
 function diagnose(known){const out=[],byMsg={},defFix=t=>/^(Dim|Almost off)/.test(t)?'Put these parts in parallel: connect each one straight across live and neutral, instead of one after another.':/^Running weak/.test(t)?'Check the supply voltage, the wiring and the cable size.':'Check the wires, switches and breakers that feed this part.';
- const add=(sev,nm,raw,fx,tg)=>{const msg=nm+' – '+raw;let x=byMsg[msg];if(!x){x=byMsg[msg]={sev,msg,fix:fx,tg:[],nm,raw};out.push(x)}tg.forEach(t=>{if(!x.tg.some(u=>u.k==t.k&&u.id==t.id))x.tg.push(t)})};
+ const add=(sev,nm,raw,fx,tg)=>{const msg=nm?nm+' – '+raw:raw;let x=byMsg[msg];if(!x){x=byMsg[msg]={sev,msg,fix:fx,tg:[],nm,raw};out.push(x)}tg.forEach(t=>{if(!x.tg.some(u=>u.k==t.k&&u.id==t.id))x.tg.push(t)})};
  NOFB=true;try{comps.forEach(c=>{let w=null;try{w=whyNow(c)}catch(e){}if(!w||!w.t)return;if(known.some(k=>w.t.startsWith(k.msg)))return;
-  const m=w.t.match(/^(.+?[.!?])\s+([\s\S]+)$/),raw=m?m[1]:w.t,fx=m?m[2]:defFix(w.t),sev=/^Dim:/.test(w.t)?'warn':w.sev=='err'?'err':w.sev=='info'?'info':'warn';
-  add(sev,TY[c.type].n,raw,fx,[{k:'c',id:c.id}])})}finally{NOFB=false}
+  const m=w.t.match(/^(.+?[.!?])\s+([\s\S]+)$/),raw=m?m[1]:w.t,fx=m?m[2]:defFix(w.t),sev=/^(Dim:|Series circuit)/.test(w.t)?'warn':w.sev=='err'?'err':w.sev=='info'?'info':'warn';
+  add(sev,/^Series circuit/.test(raw)?'':TY[c.type].n,raw,fx,[{k:'c',id:c.id}])})}finally{NOFB=false}
  try{if(typeof PROW!='undefined')wires.forEach(w=>{const p=PROW[w.id];if(p&&p.util>1){const t=`Cable overloaded: it carries ${p.i.toFixed(1)} A but a ${p.sz} mm² cable is rated about ${p.amp} A.`;add('err','Wire',t,'Pick a bigger size.',[{k:'w',id:w.id}])}})}catch(e){}
  const rk={err:0,warn:1,info:2};return out.sort((a,b)=>rk[a.sev]-rk[b.sev])}
 function check(){const r=analyze();mkr=null;chkNoSrc=r==null;
@@ -1431,7 +1431,7 @@ function noPower(c){if(comps.some(x=>['tup','tdn'].includes(x.type)))return null
  for(const d of offs){const s=d.s,old=JSON.stringify(s);let ok=false;
   try{if('blown' in s)s.blown=0;if(s.on===0)s.on=1;if(Array.isArray(s.g))s.g=s.g.map(()=>1);ok=calc(0).pl.some(p=>p[0]==c.id)}finally{Object.keys(s).forEach(k=>delete s[k]);Object.assign(s,JSON.parse(old))}
   if(ok){const n=TY[d.type].n;return SWT.includes(d.type)?{sev:'info',t:`No power: the ${n} is OFF. Tap it to turn it ON.`}:'blown' in s?{sev:'warn',t:'No power: the fuse has blown. Replace it.'}:{sev:'warn',t:`No power: the ${n} is OFF (tripped or switched off). Turn it ON.`}}}
- if(!PRO){const mid=[a,b].find(n=>n!=L&&n!=N);if(mid&&comps.some(x=>x!==c&&(LOADS[x.type]||x.type=='res')&&(f(x.id+':A')==mid||f(x.id+':B')==mid)))return{sev:'info',t:'This looks like a series circuit (parts one after another). Switch to Pro mode in the ⚙ menu to simulate it.'}}
+ if(!PRO){const mid=[a,b].find(n=>n!=L&&n!=N);if(mid&&comps.some(x=>x!==c&&(LOADS[x.type]||x.type=='res')&&(f(x.id+':A')==mid||f(x.id+':B')==mid)))return{sev:'warn',t:SER1+' '+SER2}}
  if(PRO&&NSV[c.id]!=null&&(hasL||hasN)&&!(hasL&&hasN))return{sev:'warn',t:'No current flows: its chain is broken somewhere – check the wires and switches it is in series with.'}
  if(!hasL&&!hasN)return{sev:'warn',t:'No power: it is not connected to the supply yet. Draw a red live wire and a blue neutral wire to it.'};
  if(!hasL)return{sev:'warn',t:'No power: its live terminal is not connected to the red live wire from the source.'};
@@ -1721,5 +1721,40 @@ function szApply(p){if(szBusy)return;if(!moveOn)return lockSay('resize parts');c
 $('#ctx').addEventListener('click',e=>{const b=e.target.closest('[data-sz]');if(!b||b.disabled)return;const t=szT();if(!t.length)return;const k=b.dataset.sz,cur=szPct(t[0]);szApply(k=='+'?cur+10:k=='-'?cur-10:100)});
 $('#ctx').addEventListener('change',e=>{if(e.target.id=='szin')szApply(parseFloat(e.target.value))});
 const _uiSz=ui;ui=function(){_uiSz();szCtl()};
+
+/* ---------- Learn mode: explain a series circuit automatically when it is run ---------- */
+const SER1="Series circuit: these parts are wired one after another, so they share the supply voltage and each one gets only a part of it, which is why they stay dim or off.",SER2="To give each part the full voltage, wire it straight across live and neutral (in parallel) instead of one after another.";
+function seriesAuto(){if(PRO||!running||!comps.length)return;const tg=[];
+ comps.forEach(c=>{if(!(LOADS[c.type]&&!c.s.dead&&!c.lit))return;let w=null;try{w=noPower(c)}catch(e){}if(w&&w.t.startsWith('Series circuit'))tg.push({k:'c',id:c.id})});
+ if(!tg.length)return;chk=[{sev:'warn',msg:SER1,fix:SER2,tg}];chkNoSrc=false;mkr={i:0,all:0,auto:1};mkUI();render()}
+{const _p=ACT.play,_s=ACT.stop;ACT.play=function(){_p.apply(this,arguments);seriesAuto()};ACT.stop=function(){_s.apply(this,arguments);if(mkr&&mkr.auto){mkr=null;mkUI();render()}}}
+
+/* ---------- MC4 solar connectors: panel leads and Y-branch (parallel) connectors ---------- */
+{
+ const BAND={'+':'#ea580c','-':'#e5e7eb'},CAB={'+':'#c2410c','-':'#111827'};
+ /* one MC4 connector. (x,y) = mating face, dir = +1 faces right / -1 faces left, male = metal pin, otherwise a socket */
+ const mc4=(x,y,dir,male,pol)=>{const a=x-dir*11,b=x-dir*2,L=Math.min(a,b);
+  return `<rect x="${L}" y="${y-5}" width="9" height="10" rx="2.5" fill="#1f2937" stroke="#0b1220" stroke-width="1"/>`
+   +`<rect x="${x-dir*8.5-(dir>0?0:2)}" y="${y-5.6}" width="2" height="11.2" rx="1" fill="${BAND[pol]}"/>`
+   +`<path d="M${x-dir*6} ${y-4}V${y+4}M${x-dir*4} ${y-4}V${y+4}" stroke="#374151" stroke-width=".8"/>`
+   +(male?`<rect x="${x-2}" y="${y-1.7}" width="4" height="3.4" rx="1" fill="#cbd5e1" stroke="#64748b" stroke-width=".5"/>`
+         :`<rect x="${dir>0?x-2.6:x-0.4}" y="${y-3.6}" width="3" height="7.2" rx="1.4" fill="#0b1220"/>`)};
+ const cable=(d,pol)=>`<path d="${d}" fill="none" stroke="${CAB[pol]}" stroke-width="3.4" stroke-linecap="round"/>`;
+ /* solar panel: positive lead ends in a female MC4, negative lead in a male MC4 (like real panel cables) */
+ TY.pv.t={P:[54,-20,'+'],M:[54,20,'-']};
+ const pvLeads=()=>cable('M26 -20H42','+')+mc4(54,-20,1,false,'+')+cable('M17 20H42','-')+mc4(54,20,1,true,'-');
+ const _body=body;body=function(c,m){const h=_body(c,m);return c.type=='pv'&&m!='sch'?h+pvLeads():h};
+ /* Y-branch: 2 inputs -> 1 output. The (+) one joins two positives, the (-) one joins two negatives. */
+ const yb=pol=>{const inMale=pol=='+';return{n:'MC4 Y-Branch ('+(pol=='+'?'+':'−')+')',w:80,h:60,lx:30,s:{},t:{A:[-40,-20,pol],B:[-40,20,pol],C:[40,0,pol]},
+  sch:c=>P('M-40 -20H-14V0H40M-40 20H-14V0')+dot(-14,0)+`<text class="lb" x="12" y="-6" style="font-size:9px">MC4 ${pol=='+'?'+':'−'}</text>`,
+  real:c=>cable('M-29 -20H-22C-10 -20 -8 0 6 0',pol)+cable('M-29 20H-22C-10 20 -8 0 6 0',pol)+cable('M6 0H29',pol)
+   +`<path d="M-3 -8L12 -4V4L-3 8Z" fill="#1f2937" stroke="#0b1220" stroke-width="1" stroke-linejoin="round"/><path d="M3 -3L8 0L3 3Z" fill="${BAND[pol]}"/>`
+   +mc4(-40,-20,-1,inMale,pol)+mc4(-40,20,-1,inMale,pol)+mc4(40,0,1,!inMale,pol)}};
+ TY.mc4p=yb('+');TY.mc4m=yb('-');
+}
+Object.assign(KW,{mc4p:'mc4 connector y branch parallel solar panels combine plus positive',mc4m:'mc4 connector y branch parallel solar panels combine minus negative'});
+pal();
+Object.assign(TIPS,{mc4p:'Joins the POSITIVE leads of two solar panels in parallel: two panel + leads go in, one + comes out. Use the (−) Y-branch for the negatives.',mc4m:'Joins the NEGATIVE leads of two solar panels in parallel: two panel − leads go in, one − comes out. Use the (+) Y-branch for the positives.'});
+Object.assign(EX,{mc4par:{n:'Example: two solar panels in parallel with MC4 Y-branches',p:[['pv',130,120],['pv',130,300],['mc4p',420,150],['mc4m',420,330],['mppt',720,240],['batt',720,430],['dclamp',980,240]],w:[[0,'P',2,'A','P'],[1,'P',2,'B','P'],[0,'M',3,'A','M'],[1,'M',3,'B','M'],[2,'C',4,'PP','P'],[3,'C',4,'PM','M'],[5,'P',4,'BP','P'],[5,'M',4,'BM','M'],[4,'BP',6,'A','P'],[4,'BM',6,'B','M']],note:'Each panel has its own + and − lead with an MC4 connector. The (+) Y-branch joins the two positive leads and the (−) Y-branch joins the two negative leads, so the two panels work in parallel and their power adds up. Press ▶ Run.'}});
 </script>
 </body></html>
