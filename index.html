@@ -2075,13 +2075,13 @@ function seriesAuto(){if(PRO||!running||!comps.length)return;const tg=[];
  const cable=(d,pol)=>`<path d="${d}" fill="none" stroke="${CAB[pol]}" stroke-width="3.4" stroke-linecap="round"/>`;
  /* solar panel: positive lead ends in a female MC4, negative lead in a male MC4 (like real panel cables) */
  TY.pv.t={P:[54,-20,'+'],M:[54,20,'-']};TY.pv100.t={P:[54,-20,'+'],M:[54,20,'-']};TY.pv50.t={P:[54,-20,'+'],M:[54,20,'-']};
- const pvLeads=()=>cable('M26 -20H42','+')+mc4(54,-20,1,false,'+')+cable('M17 20H42','-')+mc4(54,20,1,true,'-');
+ const pvLeads=()=>cable('M26 -20H42','+')+mc4(54,-20,1,true,'+')+cable('M17 20H42','-')+mc4(54,20,1,false,'-');
  const pvTag=c=>{const w=PVS[c.type].w,I=(running&&c.id&&c.pvi)?c.pvi:null,sh=+c.s.sh||0;let h='';if(sh)h+=`<rect x="-26" y="-22" width="52" height="44" rx="3" fill="#0b1220" opacity="${.15+.4*sh}" pointer-events="none"/>`;
   h+=`<g pointer-events="none"><rect x="-17" y="13" width="34" height="10" rx="5" fill="#0b1220" opacity=".8"/><text class="lt" y="20.4" style="font-size:7px">${w} W</text></g>`;
   if(I)h+=`<g pointer-events="none"><rect x="-27" y="-9" width="54" height="19" rx="4" fill="#0b1220" opacity=".88"/><text class="lt" y="-1" style="font-size:7px;fill:#fde047">${I.V.toFixed(1)}V ${I.I.toFixed(1)}A</text><text class="lt" y="7" style="font-size:7px;fill:#4ade80">${I.V<-.2?'bypassed':Math.round(Math.max(0,I.V*I.I))+' W'}</text></g>`;return h};
  const _body=body;body=function(c,m){const h=_body(c,m);return isPV(c)&&m!='sch'?h+pvLeads()+pvTag(c):(BT[c.type]&&m!='sch'?h+battTag(c):h)};
  /* Y-branch: 2 inputs -> 1 output. The (+) one joins two positives, the (-) one joins two negatives. */
- const yb=pol=>{const inMale=pol=='+';return{n:'MC4 Y-Branch ('+(pol=='+'?'+':'−')+')',w:80,h:60,lx:30,s:{},t:{A:[-40,-20,pol],B:[-40,20,pol],C:[40,0,pol]},
+ const yb=pol=>{const inMale=pol=='-';return{n:'MC4 Y-Branch ('+(pol=='+'?'+':'−')+')',w:80,h:60,lx:30,s:{},t:{A:[-40,-20,pol],B:[-40,20,pol],C:[40,0,pol]},
   sch:c=>P('M-40 -20H-14V0H40M-40 20H-14V0')+dot(-14,0)+`<text class="lb" x="12" y="-6" style="font-size:9px">MC4 ${pol=='+'?'+':'−'}</text>`,
   real:c=>cable('M-29 -20H-22C-10 -20 -8 0 6 0',pol)+cable('M-29 20H-22C-10 20 -8 0 6 0',pol)+cable('M6 0H29',pol)
    +`<path d="M-3 -8L12 -4V4L-3 8Z" fill="#1f2937" stroke="#0b1220" stroke-width="1" stroke-linejoin="round"/><path d="M3 -3L8 0L3 3Z" fill="${BAND[pol]}"/>`
@@ -2150,9 +2150,9 @@ ACT.solar=solarAnalysis;pal(true);
 let LOOSE=true;try{LOOSE=localStorage.getItem('hes_loose')!=='0'}catch(e){}
 /* which terminals are MC4 connectors: panel + is a female socket, panel − is a male pin; Y-branch inputs/outputs likewise */
 const MC4G=id=>{const[i,n]=id.split(':'),c=byId(i);if(!c)return null;
- if(isPV(c))return n=='P'?{male:false,pol:'+'}:{male:true,pol:'-'};
- if(c.type=='mc4p')return{male:n!='C',pol:'+'};
- if(c.type=='mc4m')return{male:n=='C',pol:'-'};
+ if(isPV(c))return n=='P'?{male:true,pol:'+'}:{male:false,pol:'-'};
+ if(c.type=='mc4p')return{male:n=='C',pol:'+'};
+ if(c.type=='mc4m')return{male:n!='C',pol:'-'};
  return null};
 const hsh=id=>{let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))%97;return h};
 function loosePath(P0,P1,da,db,seed){const dx=P1[0]-P0[0],dy=P1[1]-P0[1],d=Math.hypot(dx,dy),S=Math.min(70,Math.max(20,d*.38)),sag=Math.min(120,12+d*.32)*(.85+(seed%30)/100),
@@ -2180,12 +2180,14 @@ svg.onpointermove=function(e){if(drag&&drag.k=='wire'&&!drag.hl){drag.hl=1;const
 const _puM=svg.onpointerup;
 svg.onpointerup=svg.onpointercancel=function(e){const d=drag,n0=wires.length;_puM.call(this,e);document.querySelectorAll('.mc4ok').forEach(el=>el.classList.remove('mc4ok'));
  if(d&&d.k=='wire'&&wires.length>n0){const w=wires[wires.length-1],a=MC4G(w.a),b=MC4G(w.b);
-  if(a&&b){if(a.male==b.male)say(a.male?'Two male pins cannot plug together – use an MC4 Y-branch (−) to join two negatives.':'Two female sockets cannot plug together – use an MC4 Y-branch (+) to join two positives.',1);
-   else say(a.pol!=b.pol?'Plugged in: − (male) into + (female) = a series link ✔':'Plugged in ✔')}}};
-ACT.loose=()=>{LOOSE=!LOOSE;try{localStorage.setItem('hes_loose',LOOSE?'1':'0')}catch(e){}const b=$('#wm [data-a=loose]');if(b)b.textContent=LOOSE?'〰 Loose cables: on':'▭ Loose cables: off';render()};
-$('#wm').insertAdjacentHTML('beforeend','<button data-a="loose" title="Hanging cables like the multimeter leads, or neat straight routes">'+(LOOSE?'〰 Loose cables: on':'▭ Loose cables: off')+'</button>');
+  if(a&&b){if(a.male==b.male)say(a.male?'Two male pins cannot plug together – use an MC4 Y-branch (+) to join two positives.':'Two female sockets cannot plug together – use an MC4 Y-branch (−) to join two negatives.',1);
+   else say(a.pol!=b.pol?'Plugged in: + (male pin) into − (female socket) = a series link ✔':'Plugged in ✔')}}};
+const wsUI=()=>{const o=$('#wsOld'),n=$('#wsNew');if(!o||!n)return;[[o,!LOOSE],[n,LOOSE]].forEach(([e,on])=>{e.style.outline=on?'2px solid var(--ac)':'none';e.style.fontWeight=on?'700':'400';e.textContent=e.dataset.l+(on?'  ✔':'')})};
+const setWS=v=>{LOOSE=v;try{localStorage.setItem('hes_loose',v?'1':'0')}catch(e){}wsUI();render();say(v?'Wire style: NEW – loose hanging cables':'Wire style: OLD – neat straight routes')};
+ACT.wsOld=()=>setWS(false);ACT.wsNew=()=>setWS(true);
+$('#wm').insertAdjacentHTML('beforeend','<b style="font-size:12px;color:var(--mut);margin-top:6px">WIRE STYLE</b><button id="wsOld" data-a="wsOld" data-l="▭ Old: neat straight wires" title="The original square-cornered wires"></button><button id="wsNew" data-a="wsNew" data-l="〰 New: loose cables like the multimeter" title="Hanging cables with plugs"></button>');wsUI();
 const _stM=document.createElement('style');_stM.textContent='.mc4ok{stroke:#22c55e!important;stroke-width:3!important;fill:rgba(34,197,94,.3)!important}';document.head.appendChild(_stM);
-Object.assign(TIPS,{pv:TIPS.pv+' Drag a wire from the − (male pin) to the next panel’s + (female socket) to make a series string.'});
+Object.assign(TIPS,{pv:TIPS.pv+' Drag a wire from the − (female socket) to the next panel’s + (male pin) to make a series string.'});
 render();
 </script>
 </body></html>
