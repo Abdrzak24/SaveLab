@@ -626,7 +626,7 @@ const CCT=Object.keys(CC);
 const IV={inv:{w:1000,eff:.92,idle:12,v:12},inv300:{w:300,eff:.88,idle:5,v:12},inv800:{w:700,eff:.92,idle:6,v:12},inv2000:{w:2000,eff:.9,idle:18,v:12},inv24:{w:1000,eff:.94,idle:8,v:24}};
 const PST={float:'Battery full – float: the controller supplies only what the loads use',mppt:'MPPT tracking the maximum power point',clip:'Output limited by the controller’s current rating',pwm:'PWM: the panels are pulled down to battery voltage',
  lowV:'PV voltage too low to charge the battery',dark:'No light on the panels',nobat:'No battery on the BAT terminals – controller is off',nopv:'No panels connected to the PV terminals',
- overV:'PV voltage is too HIGH – controller damaged!',fault:'Damaged – use “Reset / repair”',rev:'Panels wired the wrong way round – they fight each other',
+ overV:'PV voltage is too HIGH – controller stays OFF until you wire fewer panels in series',fault:'Damaged – use “Reset / repair”',rev:'Panels wired the wrong way round – they fight each other',
  cx:'PV wiring too complex to simulate (use plain series / parallel)',short:'PV+ and PV− are connected together (short)'};
 const PSC={float:'#16a34a',overV:'#dc2626',fault:'#dc2626',rev:'#dc2626',short:'#dc2626',lowV:'#d97706',nobat:'#d97706',nopv:'#d97706',dark:'#d97706',cx:'#d97706',clip:'#d97706'};
 
@@ -742,11 +742,10 @@ function pvSystem(f,bs,bus,bk,mark){
    if((S.Voc||0)>.5||(S.V||0)>.5)for(const n in S.pot)res.live.add(n);if(Iflow>.02)for(const n in S.pot)res.flow.add(n)};
  ctls.forEach(c=>{const q=CC[c.type],tp=f(c.id+':PP'),tm=f(c.id+':PM'),bk2=f(c.id+':BP')+'|'+f(c.id+':BM'),b=bs[bk2],hasB=!!(b&&b.b.length),vb=hasB?b.V:12,
    inf={c,q,state:'fault',Voc:0,V:0,I:0,Ppv:0,Pout:0,Vb:vb,Ib:0};
-  res.ctl.push(inf);if(c.s.fault)return;
+  res.ctl.push(inf);if(c.s.fault)c.s.fault=0;
   const av=avail(),S=pvMemo('C|'+ak(av)+'|'+pk+'|'+tp+'|'+tm+'|'+vb+'|'+c.type+'|'+(hasB?1:0),()=>solveCtl(av,tp,tm,vb,q,hasB));
   inf.state=S.state;inf.Voc=S.Voc;inf.V=S.V;inf.I=S.I;inf.Ppv=S.Ppv;inf.Pout=S.Pout;
-  if(S.state=='overV')res.ovr.push(c);
-  if(S.Pout>0&&hasB){b.sup+=S.Pout;inf.Ib=S.Pout/vb;(b.ctl=b.ctl||[]).push(inf);b.ctlP=(b.ctlP||0)+S.Pout}
+    if(S.Pout>0&&hasB){b.sup+=S.Pout;inf.Ib=S.Pout/vb;(b.ctl=b.ctl||[]).push(inf);b.ctlP=(b.ctlP||0)+S.Pout}
   res.total+=S.Ppv;absorb(S,S.Pout>0?S.I:0)});
  /* panels wired directly onto a battery / DC bus */
  Object.keys(bs).forEach(k=>{const av=avail();if(!av.length)return;const[p,m]=k.split('|'),b=bs[k],vb=b.b.length?b.V:12,
@@ -798,10 +797,10 @@ ACTS.pv100=ACTS.pv50=ACTS.pv;['pv100','pv50'].forEach(t=>NOCLICK[t]=1);
 delete ART.mppt;
 const ccLab=(sch,x,y,t,an,pl)=>`<text ${sch?'class="lb"':''} x="${x}" y="${y}" style="font:700 6.4px sans-serif;${sch?'':'fill:#fff;'}text-anchor:${an}">${t}<tspan style="fill:${sch?(pl?'#ea580c':'currentColor'):(pl?'#fdba74':'#d1d5db')}">${pl?'+':'−'}</tspan></text>`;
 const ccLabels=(sch)=>ccLab(sch,sch?-23:-27,-23,'PV','start',1)+ccLab(sch,sch?-23:-27,27,'PV','start',0)+ccLab(sch,sch?23:27,-23,'BAT','end',1)+ccLab(sch,sch?23:27,27,'BAT','end',0);
-const ccReal=(c,q)=>{const I=(running&&c.pvi&&c.pvi.state!==undefined)?c.pvi:null,bad=c.s.fault||(I&&I.state=='overV'),on=I&&I.Pout>0,
+const ccReal=(c,q)=>{const I=(running&&c.pvi&&c.pvi.state!==undefined)?c.pvi:null,ov=I&&I.state=='overV',bad=c.s.fault||ov,on=I&&I.Pout>0,
  led=bad?'#ef4444':on?'#22c55e':'#6b7280',tx=(y,fl,s)=>`<text x="0" y="${y}" style="font:700 6.2px sans-serif;fill:${fl};text-anchor:middle">${s}</text>`;
  return`<rect x="-30" y="-30" width="60" height="60" rx="6" fill="${q.col}" stroke="#0b1220" stroke-width="2"/><rect x="-24" y="-16" width="48" height="26" rx="2.5" fill="#0b1220"/>`+
-  tx(-9,'#4ade80',q.tag)+(I?tx(-1,'#fde047',`${I.V.toFixed(0)} V  ${I.I.toFixed(1)} A`)+tx(7,'#67e8f9',Math.round(I.Pout)+' W → BAT'):tx(0,'#e5e7eb',q.sub)+tx(7.5,'#9ca3af',q.kind=='pwm'?'PWM':'MPPT'))+
+  tx(-9,ov?'#f87171':'#4ade80',ov?'OVER VOLTAGE':q.tag)+(ov?tx(-1,'#fde047',`${I.Voc.toFixed(0)} V > ${q.vmax} V`)+tx(7,'#e5e7eb','controller off'):I?tx(-1,'#fde047',`${I.V.toFixed(0)} V  ${I.I.toFixed(1)} A`)+tx(7,'#67e8f9',Math.round(I.Pout)+' W → BAT'):tx(0,'#e5e7eb',q.sub)+tx(7.5,'#9ca3af',q.kind=='pwm'?'PWM':'MPPT'))+
   ccLabels(false)+`<circle cx="0" cy="21" r="3" fill="${led}" stroke="#0b1220"/>`};
 CCT.forEach(k=>{const q=CC[k];TY[k]={n:q.nm,w:80,h:60,lx:30,s:{fault:0},t:{PP:[-40,-20,'+'],PM:[-40,20,'-'],BP:[40,-20,'+'],BM:[40,20,'-']},
  sch:c=>P('M-40 -20H-26M-40 20H-26M26 -20H40M26 20H40')+`<rect class="s" x="-26" y="-30" width="52" height="60"/><text class="lb" y="3" style="font-size:9px">${q.kind=='pwm'?'PWM':'MPPT'}</text>`+ccLabels(true),
@@ -840,7 +839,7 @@ function pvCurtail(b,P0){
  if(!b.ctl||!b.ctl.length||!b.b.length||!b.b.every(x=>x.s.soc>=100))return;
  const own=b.ctlP||0,rest=b.sup-own,need=Math.max(0,b.dem-rest);if(own<=0||need>=own)return;
  const k=need/own;P0.total-=b.ctl.reduce((a,i)=>a+i.Ppv*(1-k),0);b.ctl.forEach(i=>{i.Pout*=k;i.Ppv*=k;i.I*=k;i.Ib*=k;i.state='float'});b.sup=rest+own*k}
-function ovMsg(ov){return[...new Set(ov.map(c=>TY[c.type].n))].join(', ')+(ov.some(c=>CC[c.type])?' – PV voltage too high, controller damaged (fix the panels, then Reset / repair)':'')+
+function ovMsg(ov){return[...new Set(ov.map(c=>TY[c.type].n))].join(', ')+
  (ov.some(c=>c.vmis)?' – DC voltage does not match the battery (damaged)':'')+(ov.some(c=>IV[c.type]&&c.lvf&&!c.vmis)?' – battery empty, low-voltage cutoff (restarts when recharged)':'')+
  (ov.some(c=>IV[c.type]&&!c.lvf&&!c.vmis)?' overloaded – shut down':'')}
 /* PV side protection: a fuse / breaker on a PV wire sees the array current */
@@ -938,7 +937,9 @@ function bmUpdate(){comps.forEach(c=>{if(c.type!='bmon')return;let m=null;
  if(running&&R.bs&&R.f){const a=R.f(c.id+':A'),b=R.f(c.id+':B');for(const[k,x]of Object.entries(R.bs)){const[p,q]=k.split('|');if(x.b.length&&(a==p||a==q||b==p||b==q)){const net=x.sup-x.dem,soc=Math.max(...x.b.map(y=>y.s.soc)),wh=x.b.reduce((s,y)=>s+BT[y.type].wh,0);
   m={V:x.V,I:net/x.V,soc,ttg:net<-.5?Math.max(0,(soc-LVD)/100*wh/-net):null};break}}}
  sp_(c,'bmi',m)})}
-const _simB=sim;sim=function(){comps.forEach(c=>{if(c.dim!=null)c.dim=100});_simB();try{bmUpdate()}catch(e){}};
+const _simB=sim;sim=function(){comps.forEach(c=>{if(c.dim!=null)c.dim=100});_simB();try{bmUpdate();pvWatch()}catch(e){}};
+/* tell the user when a controller switches off because of too much PV voltage, and when it recovers */
+function pvWatch(){if(!running||!R.pvr)return;R.pvr.ctl.forEach(i=>{const c=i.c,was=c._ps;sp_(c,'_ps',i.state);if(i.state=='overV'&&was!='overV')log('⚠ '+TY[c.type].n+': the panels give '+Math.round(i.Voc)+' V but the limit is '+i.q.vmax+' V – it stays OFF. Wire fewer panels in series (e.g. 2 in series × 2 in parallel).');else if(was=='overV'&&i.state!='overV')log('✔ '+TY[c.type].n+': PV voltage is back within the limit – charging.')})}
 function wireEnds(){return''}
 
 /* ---------- v10: 3-phase parts + note ---------- */
@@ -2122,7 +2123,7 @@ Object.assign(EX,{
 const _meterP=meter;meter=function(){_meterP();const e=$('#pvinfo');if(e)e.innerHTML=pvInfoHTML()};
 const _anP=analyze;analyze=function(){const o=_anP();if(!o)return o;
  try{if(running&&R.pvr)R.pvr.ctl.forEach(i=>{const bad=['overV','fault','rev','short','cx'].includes(i.state),warn=['lowV','nobat','nopv'].includes(i.state);if(!bad&&!warn)return;
-  o.push({sev:bad?'err':'warn',msg:TY[i.c.type].n+': '+PST[i.state]+'.',fix:i.state=='overV'?'Too many panels in series for this controller. Wire some in parallel, use fewer panels, or pick a controller with a higher PV voltage limit, then use Reset / repair.':i.state=='lowV'?'The panels must give more volts than the battery. Put two 12 V panels in series, or use a bigger panel.':i.state=='nobat'?'Connect a battery to BAT+ and BAT− first.':i.state=='nopv'?'Connect the panels to PV+ and PV−.':'Check the panel wiring: panel + goes toward PV+, panel − toward PV−.',tg:[{k:'c',id:i.c.id}]})})}catch(e){}
+  o.push({sev:bad?'err':'warn',msg:TY[i.c.type].n+': '+PST[i.state]+'.',fix:i.state=='overV'?'Too many panels in series for this controller. Wire some in parallel (for example 2 in series × 2 in parallel), use fewer panels, or pick a controller with a higher PV voltage limit. It restarts by itself once the voltage is within the limit.':i.state=='lowV'?'The panels must give more volts than the battery. Put two 12 V panels in series, or use a bigger panel.':i.state=='nobat'?'Connect a battery to BAT+ and BAT− first.':i.state=='nopv'?'Connect the panels to PV+ and PV−.':'Check the panel wiring: panel + goes toward PV+, panel − toward PV−.',tg:[{k:'c',id:i.c.id}]})})}catch(e){}
  return o};
 ACT.solar=solarAnalysis;pal(true);
 /* ---------- Solar v3: instrument box controls, menu, tips, circuit-check additions ---------- */
@@ -2159,8 +2160,9 @@ function loosePath(P0,P1,da,db,seed){const dx=P1[0]-P0[0],dy=P1[1]-P0[1],d=Math.
  c1=[P0[0]+da[0]*S,P0[1]+da[1]*S+sag],c2=db?[P1[0]+db[0]*S,P1[1]+db[1]*S+sag]:[P1[0]-dx*.2,P1[1]+sag*.6],f=v=>v.toFixed(1);
  return`M${f(P0[0])} ${f(P0[1])}C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(P1[0])} ${f(P1[1])}`}
 const _wd0=wd;
-wd=function(w){if(!LOOSE)return _wd0(w);const A=tpos(w.a),B=tpos(w.b),da=tdir(w.a),db=tdir(w.b),o=11;
- return loosePath(MC4G(w.a)?[A[0]+da[0]*o,A[1]+da[1]*o]:A,MC4G(w.b)?[B[0]+db[0]*o,B[1]+db[1]*o]:B,da,db,hsh(w.id))};
+wd=function(w){const A=tpos(w.a),B=tpos(w.b),da=tdir(w.a),db=tdir(w.b),o=11,ga=MC4G(w.a),gb=MC4G(w.b),P0=ga?[A[0]+da[0]*o,A[1]+da[1]*o]:A,P1=gb?[B[0]+db[0]*o,B[1]+db[1]*o]:B;
+ if(LOOSE)return loosePath(P0,P1,da,db,hsh(w.id));
+ const pts=wpts(w,LN[w.id]||0);pts[0]=P0;pts[pts.length-1]=P1;return'M'+pts.map(t=>t.join(' ')).join('L')};
 /* the plug at each MC4 end of a wire: it has the opposite gender, so it sits right against the panel's connector */
 function wireEnds(w,d){let h=LOOSE?`<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="1.2" transform="translate(-1 -1)" pointer-events="none"/>`:'';
  [w.a,w.b].forEach(id=>{const g=MC4G(id);if(!g)return;const A=tpos(id),dd=tdir(id),c=byId(id.split(':')[0]),ang=Math.atan2(-dd[1],-dd[0])*180/Math.PI;
@@ -2182,11 +2184,11 @@ svg.onpointerup=svg.onpointercancel=function(e){const d=drag,n0=wires.length;_pu
  if(d&&d.k=='wire'&&wires.length>n0){const w=wires[wires.length-1],a=MC4G(w.a),b=MC4G(w.b);
   if(a&&b){if(a.male==b.male)say(a.male?'Two male pins cannot plug together – use an MC4 Y-branch (+) to join two positives.':'Two female sockets cannot plug together – use an MC4 Y-branch (−) to join two negatives.',1);
    else say(a.pol!=b.pol?'Plugged in: + (male pin) into − (female socket) = a series link ✔':'Plugged in ✔')}}};
-const wsUI=()=>{const o=$('#wsOld'),n=$('#wsNew');if(!o||!n)return;[[o,!LOOSE],[n,LOOSE]].forEach(([e,on])=>{e.style.outline=on?'2px solid var(--ac)':'none';e.style.fontWeight=on?'700':'400';e.textContent=e.dataset.l+(on?'  ✔':'')})};
-const setWS=v=>{LOOSE=v;try{localStorage.setItem('hes_loose',v?'1':'0')}catch(e){}wsUI();render();say(v?'Wire style: NEW – loose hanging cables':'Wire style: OLD – neat straight routes')};
+const wsUI=()=>{[['#wsOld',!LOOSE],['#wsNew',LOOSE]].forEach(([q,on])=>{const e=$(q);if(!e)return;e.classList.toggle('on',on);e.querySelector('.wsck').style.display=on?'block':'none'})};
+const setWS=v=>{LOOSE=v;try{localStorage.setItem('hes_loose',v?'1':'0')}catch(e){}wsUI();render();say(v?'Wire style: NEW – loose hanging cables':'Wire style: OLD – neat straight wires')};
 ACT.wsOld=()=>setWS(false);ACT.wsNew=()=>setWS(true);
-$('#wm').insertAdjacentHTML('beforeend','<b style="font-size:12px;color:var(--mut);margin-top:6px">WIRE STYLE</b><button id="wsOld" data-a="wsOld" data-l="▭ Old: neat straight wires" title="The original square-cornered wires"></button><button id="wsNew" data-a="wsNew" data-l="〰 New: loose cables like the multimeter" title="Hanging cables with plugs"></button>');wsUI();
-const _stM=document.createElement('style');_stM.textContent='.mc4ok{stroke:#22c55e!important;stroke-width:3!important;fill:rgba(34,197,94,.3)!important}';document.head.appendChild(_stM);
+$('#wm').insertAdjacentHTML('beforeend','<b style="font-size:12px;color:var(--mut);margin-top:6px;letter-spacing:.04em">WIRE STYLE</b>'+'<button id="wsOld" class="wsb" data-a="wsOld"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;flex:none;margin:0"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M11 9h4a2 2 0 0 0 2-2V3"/><circle cx="9" cy="9" r="2"/><path d="M7 21v-4a2 2 0 0 1 2-2h4"/><circle cx="15" cy="15" r="2"/></svg><span style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.25"><b style="font-size:14px">Old style</b><small style="font-size:11.5px;color:var(--mut);font-weight:400">Neat straight wires</small></span><svg class="wsck" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex:none;margin:0 0 0 auto"><path d="M20 6 9 17l-5-5"/></svg></button><button id="wsNew" class="wsb" data-a="wsNew"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;flex:none;margin:0"><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M5 17A12 12 0 0 1 17 5"/></svg><span style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.25"><b style="font-size:14px">New style</b><small style="font-size:11.5px;color:var(--mut);font-weight:400">Loose cables like the multimeter</small></span><svg class="wsck" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex:none;margin:0 0 0 auto"><path d="M20 6 9 17l-5-5"/></svg></button>');wsUI();
+const _stM=document.createElement('style');_stM.textContent='.mc4ok{stroke:#22c55e!important;stroke-width:3!important;fill:rgba(34,197,94,.3)!important}#wm .wsb b{color:#f3f4f6}#wm .wsb small{color:#9ca3af!important}#wm .wsb svg{color:#e5e7eb}#wm .wsb{color:#f3f4f6;display:flex;align-items:center;gap:10px;text-align:left;padding:9px 12px;border:1.5px solid var(--bd,#2d3340);border-radius:12px;background:transparent;color:inherit;cursor:pointer;width:100%}#wm .wsb.on{border-color:var(--ac,#2563eb);background:rgba(37,99,235,.12)}#wm .wsb .wsck{color:#60a5fa}';document.head.appendChild(_stM);
 Object.assign(TIPS,{pv:TIPS.pv+' Drag a wire from the − (female socket) to the next panel’s + (male pin) to make a series string.'});
 render();
 </script>
