@@ -538,7 +538,7 @@ function calc(mark){
   if(c.type=='dcsrc'&&!s.off)bus(bk(c,'P','M')).sup+=600;
   if(BT[c.type]&&!s.off)bus(bk(c,'P','M')).b.push(c)});
   const PVR=pvSystem(f,bs,bus,bk,mark);
- const av=b=>b.sup+(b.b.some(x=>x.s.soc>LVD)?1500:0),fb=(c,a,b)=>bs[bk(c,a,b)]||bs[bk(c,b,a)];
+ const av=b=>b.sup+b.b.reduce((a,x)=>a+(x.s.soc>LVD?BT[x.type].w:0),0),fb=(c,a,b)=>bs[bk(c,a,b)]||bs[bk(c,b,a)];
  const TRN={tup:1,tdn:1},tn=(c,k)=>c.id+':'+(TRN[c.type]?'S'+k:k);
  const ss=[],src=comps.find(c=>c.type=='src');if(src)ss.push(src);
  comps.forEach(c=>{if(IV[c.type]&&c.s.on&&!c.s.fault&&bs[bk(c,'P','M')]&&(bs[bk(c,'P','M')].nom||12)==IV[c.type].v)ss.push(c);if(c.type=='gen'&&c.s.on&&!c.s.fault)ss.push(c)});
@@ -626,7 +626,7 @@ const CC={
  pwm:{nm:'Renogy Wanderer PWM 30A',kind:'pwm',vmax:50,imax:30,eff:.99,tag:'Wanderer',sub:'PWM 30A',col:'#b45309'}};
 const CCT=Object.keys(CC);
 /* inverters (12 V DC → 230 V AC): continuous watts, efficiency, no-load draw (W) */
-const IV={inv:{w:1000,eff:.92,idle:12,v:12},inv300:{w:300,eff:.88,idle:5,v:12},inv800:{w:700,eff:.92,idle:6,v:12},inv2000:{w:2000,eff:.9,idle:18,v:12},inv24:{w:1000,eff:.94,idle:8,v:24}};
+const IV={inv:{w:1000,eff:.92,idle:12,v:12},inv300:{w:300,eff:.88,idle:5,v:12},inv800:{w:700,eff:.92,idle:6,v:12},inv2000:{w:2000,eff:.9,idle:18,v:12},inv24:{w:2500,eff:.94,idle:20,v:24}};
 const PST={float:'Battery full – float: the controller supplies only what the loads use',mppt:'MPPT tracking the maximum power point',clip:'Output limited by the controller’s current rating',pwm:'PWM: the panels are pulled down to battery voltage',
  lowV:'PV voltage too low to charge the battery',dark:'No light on the panels',nobat:'No battery on the BAT terminals – controller is off',nopv:'No panels connected to the PV terminals',
  overV:'PV voltage is too HIGH – controller stays OFF until you wire fewer panels in series',fault:'Damaged – use “Reset / repair”',rev:'Panels wired the wrong way round – they fight each other',
@@ -831,7 +831,7 @@ TY.inv2000=ivType('Renogy 2000 W Pure Sine','#b91c1c','RENOGY','2000 W pure sine
    PV-side protection, dimmer, changeover switch, battery monitor, DC-DC converter, day cycle, analysis tools */
 let TEMP=25,DAY=0,TOD=12,CLOUD=0,HIST=[],EN={pv:0,ld:0},DACC=0,DIMSKIP=null,DIMM={};
 const LVD=10;
-const BT={batt:{v:12,wh:1200},batt24:{v:24,wh:2400}},BTT=Object.keys(BT);
+const BT={batt:{v:12,wh:2400,w:2400},batt24:{v:24,wh:4800,w:4000}},BTT=Object.keys(BT);
 const sp_=(c,k,v)=>Object.defineProperty(c,k,{value:v,writable:true,configurable:true,enumerable:false});
 const setPvi=(c,v)=>sp_(c,'pvi',v),setBvi=(c,v)=>sp_(c,'bvi',v),setChg=(c,v)=>sp_(c,'_chg',v);
 const nomOf=b=>b&&b.b&&b.b.length?BT[b.b[0].type].v:12;
@@ -855,8 +855,8 @@ function dimF(d,mark){if(!DIMM.n||!DIMM.n.length||(d.type!='lamp'&&d.type!='led'
  DIMM.n.forEach(x=>{if(x.na==x.nb)return;const a=x.f2(d.id+':A'),b=x.f2(d.id+':B');if(a==x.nb||b==x.nb)k*=x.c.s.lvl/100});if(mark)d.dim=Math.round(k*100);return k}
 
 /* ---------- parts ---------- */
-TY.batt24={...TY.batt,n:'Battery 24 V',s:{soc:80,off:0}};ART.batt24=ART.batt;ACTS.batt24=ACTS.batt;NOCLICK.batt24=1;TY.batt.n='Battery 12 V';
-TY.inv24=ivType('Victron Phoenix 24/1200 (1000 W)','#1e3a8a','PHOENIX','24/1200 · 24 V');ACTS.inv24=ACTS.inv;
+TY.batt24={...TY.batt,n:'Battery 24 V 200 Ah',s:{soc:80,off:0}};ART.batt24=ART.batt;ACTS.batt24=ACTS.batt;NOCLICK.batt24=1;TY.batt.n='Battery 12 V 200 Ah';
+TY.inv24=ivType('Victron Phoenix 24/3000 (2500 W)','#1e3a8a','PHOENIX','24/3000 · 2500 W');ACTS.inv24=ACTS.inv;
 /* dimmer switch */
 TY.dimmer={...TY.sw1,n:'Dimmer Switch',s:{lvl:100},
  sch:c=>P('M-40 0H-14M14 0H40')+`<circle class="s" r="14"/><path class="s" d="M0 0L${10*Math.sin((c.s.lvl/100*270-135)*Math.PI/180)} ${-10*Math.cos((c.s.lvl/100*270-135)*Math.PI/180)}"/><text class="lb" y="28" style="font-size:8px">${c.s.lvl}%</text>`,
@@ -948,7 +948,23 @@ function wireEnds(){return''}
 /* wire polarity colours + the two-colour "solar series" wire (brown + black) */
 const tkind=id=>{const[i,n]=id.split(':'),c=byId(i),t=c&&TY[c.type]&&TY[c.type].t[n];return t?t[2]:null};
 const tpol=id=>{const k=tkind(id);return k=='+'||k=='-'?k:null};
-const endCol=id=>({L:WC.L,N:WC.N,E:WC.E,'+':WC.P,'-':WC.M})[tkind(id)]||null;
+const KCOL={L:WC.L,N:WC.N,E:WC.E,'+':WC.P,'-':WC.M};
+/* Auto wire: work out which terminals are live / neutral / + / − from the circuit.
+   Loads (lamp, heater …) turn live into neutral and + into −; switches, breakers and fuses pass the same wire through. */
+let ROLES=null;
+function netRoles(){const f=build(),R={},opp={L:'N',N:'L','+':'-','-':'+'};
+ const put=(n,k)=>{if(R[n]===undefined){R[n]=k;return true}if(R[n]!==k&&R[n]!=='X'){R[n]='X';return true}return false};
+ const groups=[],loads=[];
+ comps.forEach(c=>{const T=TY[c.type];if(!T||!T.t)return;const un=[];
+  Object.entries(T.t).forEach(([n,v])=>{const k=v[2];if(k=='L'||k=='N'||k=='E'||k=='+'||k=='-')put(f(c.id+':'+n),k);else un.push(f(c.id+':'+n))});
+  if(LOADS[c.type]||DCL[c.type]){if(un.length==2)loads.push(un)}else if(un.length>1)groups.push(un)});
+ for(let g=0;g<40;g++){let ch=false;
+  groups.forEach(gr=>{const k=gr.map(n=>R[n]).find(v=>v&&v!=='X');if(k)gr.forEach(n=>{if(R[n]===undefined){R[n]=k;ch=true}})});
+  loads.forEach(([a,b])=>{if(R[a]&&R[a]!=='X'&&R[a]!=='E'&&R[b]===undefined){R[b]=opp[R[a]];ch=true}if(R[b]&&R[b]!=='X'&&R[b]!=='E'&&R[a]===undefined){R[a]=opp[R[b]];ch=true}});
+  if(!ch)break}
+ return{f,R}}
+const endCol=id=>{const k=tkind(id);if(k&&KCOL[k])return KCOL[k];
+ try{if(!ROLES)ROLES=netRoles();const r=ROLES.R[ROLES.f(id)];return r&&r!=='X'?KCOL[r]||null:null}catch(e){return null}};
 const polCol=id=>endCol(id)||'#6b7280';
 /* the Auto wire: each half takes the colour of the terminal on its end (red L, blue N, green E, brown +, black −) */
 function wMain(w,d){const sw=WW(w);if(w.k!='S')return`<path d="${d}" fill="none" stroke="${WC[w.k]}" stroke-width="${sw}" data-k="${w.k}" pointer-events="none"/>`;
@@ -1128,7 +1144,7 @@ function patchVP(seg){const vp=$('#vp');const managed=new Set();VPS.forEach(e=>e
   if(e&&!force&&e.s===str){if(e.nodes.length){const ref=cur?cur.nextSibling:vp.firstChild;if(e.nodes[0]!==ref&&!e.nodes.includes(ref))e.nodes.forEach(n=>vp.insertBefore(n,ref));cur=e.nodes[e.nodes.length-1]}}
   else{const nodes=VPSEG(str),ref=cur?cur.nextSibling:vp.firstChild;nodes.forEach(n=>vp.insertBefore(n,ref));if(e)e.nodes.forEach(n=>n.remove());VPS.set(k,{s:str,nodes});if(nodes.length)cur=nodes[nodes.length-1]}}
  VPS.forEach((e,k)=>{if(!seen.has(k)){e.nodes.forEach(n=>n.remove());VPS.delete(k)}})}
-function render(){LN=lanes();CT={};wires.forEach(w=>{if(w.k=='S'){const ca=endCol(w.a),cb=endCol(w.b);CT[w.a]=ca||cb||'#6b7280';CT[w.b]=cb||ca||'#6b7280'}else CT[w.a]=CT[w.b]=WC[w.k]||'#111'});
+function render(){LN=lanes();ROLES=null;CT={};wires.forEach(w=>{if(w.k=='S'){const ca=endCol(w.a),cb=endCol(w.b);CT[w.a]=ca||cb||'#6b7280';CT[w.b]=cb||ca||'#6b7280'}else CT[w.a]=CT[w.b]=WC[w.k]||'#111'});
  const seg=[['defs',DEFS_STR],['bgr',`<rect id="bgr" x="-5000" y="-5000" width="10000" height="10000" fill="${grid?'url(#g)':'#fff'}"/>`],['shapes',shapesSVG()]];
  wires.forEach(w=>{seg.push(['W:'+w.id,(()=>{const d=wd(w);return`<g data-w="${w.id}"><path class="hit" d="${d}"/>`+(selW==w.id?`<path d="${d}" fill="none" stroke="#f59e0b" stroke-width="${WW(w)+5}" opacity=".5"/>`:'')+(running&&w.live?`<path d="${d}" fill="none" stroke="#fde68a" stroke-width="${WW(w)+5}" opacity=".6"/>`:'')+wMain(w,d)+(w.k=='E'?`<path d="${d}" fill="none" stroke="#facc15" stroke-width="${WW(w)}" stroke-dasharray="8 8" pointer-events="none"/>`:'')+(w.flow?`<path class="flow" d="${d}" pointer-events="none"/>`:'')+wireEnds(w,d)+'</g>'})()])});
  comps.forEach(c=>seg.push(['C:'+c.id,drawC(c)]));
@@ -1151,7 +1167,7 @@ function after(){sim();render();ui();mkUI();pal(false);clearTimeout(svT);svT=set
 addEventListener('pagehide',()=>{if(svT)saveNow()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden'&&svT)saveNow()});
 let palKey='';
 function pal(full=true){const P=$('#pal');
- if(full||!P.children.length){const G=[['Sources',['src','src3','gen']],['Transformers',['tup','tdn']],['Instruments',['mm']],['Loads',['lamp','led','tube','fan','motor','motor3','heater','bell']],['Appliances',['ac','fridge','tv','washer','microwave','kettle','iron','pump','pc','oven','iphone']],['Switches',['sw1','sw2','sw2g','sw3g','sw4g','swi','pb','timer','relay','dimmer','cos']],['Sockets',['sock']],['Protection',['iso','mcb','mcb2','mcb3','mcb4','mcbk1','mcbk2','cb','mccb','mpcb','rcd','rcd2','rcd3','rcd4','rcbo','fuse','fuse2','fuse3','fuse4','disc3','disc4','ovl','ovl2']],['Distribution',['db','jb','meter','nbar','ebar']],['DC & Solar',['pv','pv100','pv50','mc4p','mc4m','batt','batt24','dcsrc','mppt','mppt2','mppt3','mppt4','mppt5','mppt6','pwm','inv','inv300','inv800','inv2000','inv24','dcdc','bmon','dciso','dclamp','dcfan','usb','dcpump','dcfridge']],['Passive',['res','cap','diode']],['Annotations',['note']]];
+ if(full||!P.children.length){const G=[['Sources',['src','src3','gen']],['Transformers',['tup','tdn']],['Instruments',['mm']],['Loads',['lamp','led','tube','fan','motor','motor3','heater','bell']],['Appliances',['ac','fridge','tv','washer','microwave','kettle','iron','pump','pc','oven','iphone']],['Switches',['sw1','sw2','sw2g','sw3g','sw4g','swi','pb','timer','relay','dimmer','cos']],['Sockets',['sock']],['Protection',['iso','mcb','mcb2','mcb3','mcb4','mcbk1','mcbk2','cb','mccb','mpcb','rcd','rcd2','rcd3','rcd4','rcbo','fuse','fuse2','fuse3','fuse4','disc3','disc4','ovl','ovl2']],['Distribution',['db','jb','meter','nbar','ebar']],['DC & Solar',['pv','pv100','pv50','mc4p','mc4m','batt','batt24','dcsrc','mppt5','mppt6','inv2000','inv24','dcdc','bmon','dciso','dclamp','dcfan','usb','dcpump','dcfridge']],['Passive',['res','cap','diode']],['Annotations',['note']]];
   P.innerHTML=G.map(([g,l])=>`<h3 style="grid-column:1/-1">${g}</h3>`+l.filter(t=>TY[t]).map(t=>`<button class="pi" data-g="${g}" data-ty="${t}" title="${TY[t].n}"><svg viewBox="-54 -54 108 108" data-ic="${t}"></svg>${TY[t].n}</button>`).join('')).join('')+`<h3 style="grid-column:1/-1">Wires</h3>`+[['L','Live','#c0392b'],['N','Neutral','#2563eb'],['E','Earth','#16a34a']].map(([k,n,col])=>`<button class="pi" data-g="Wires" data-wk="${k}"><svg viewBox="-54 -20 108 40"><path d="M-44 0H44" stroke="${col}" stroke-width="6"/>${k=='E'?'<path d="M-44 0H44" stroke="#facc15" stroke-width="6" stroke-dasharray="8 8"/>':''}</svg>${n}</button>`).join('');palFilter();palMark()}
  const pk=gmode+'|'+P.children.length;if(!full&&pk==palKey)return;palKey=pk;
  P.querySelectorAll('[data-ic]').forEach(s=>{const t=s.dataset.ic,c={type:t,s:clone(TY[t].s),rot:0};s.innerHTML=(gmode!='sch'&&ART[t])?`<g transform="scale(${ART[t].z})">${artOf(c)}</g>`:body(c,gmode=='sch'?'sch':'real');
@@ -2139,7 +2155,7 @@ Object.assign(TIPS,{
  inv300:'Small 300 W inverter (modified sine): 12 V DC in (DC+ / DC−), 230 V AC out (L N E). Shuts down above 300 W.',
  inv800:'Victron Phoenix 12/800: pure sine, 700 W continuous. DC+ / DC− in, L N E out.',
  inv2000:'Renogy 2000 W pure sine inverter, 12 V. DC+ / DC− in, L N E out. Shuts down above 2000 W.'});
-Object.assign(TIPS,{mppt4:'Victron SmartSolar MPPT 150/35: panels up to 150 V, 35 A into the battery. Good for 3 to 4 panels in series.',mppt5:'EPEVER Tracer 10415AN: MPPT, panels up to 150 V, 100 A into the battery. Good for big arrays on a 24 V battery.',mppt6:'Victron SmartSolar MPPT 250/100: panels up to 250 V, 100 A into the battery. Lets you wire 5 to 6 panels in series. Use a 24 V battery for the full power.'});
+Object.assign(TIPS,{batt:'12 V 200 Ah battery (2400 Wh, up to 2400 W). Pair it with the 12 V 2000 W inverter and the MPPT controllers.',batt24:'24 V 200 Ah battery bank (4800 Wh, up to 4000 W). Pair it with the 24 V 2500 W inverter; 12 V DC loads need the DC-DC converter.',inv2000:'Renogy 2000 W pure sine inverter for a 12 V battery. DC+ / DC− in, L N E out. Shuts down above 2000 W.',inv24:'Victron Phoenix 24/3000: 2500 W pure sine inverter for a 24 V battery. A 12 V battery is too low for it, and it would damage a 12 V inverter if swapped.',mppt4:'Victron SmartSolar MPPT 150/35: panels up to 150 V, 35 A into the battery. Good for 3 to 4 panels in series.',mppt5:'EPEVER Tracer 10415AN: MPPT, panels up to 150 V, 100 A into the battery. Good for big arrays on a 24 V battery.',mppt6:'Victron SmartSolar MPPT 250/100: panels up to 250 V, 100 A into the battery. Lets you wire 5 to 6 panels in series. Use a 24 V battery for the full power.'});
 Object.assign(KW,{mppt4:'victron smartsolar mppt 150/35 charge controller high voltage',mppt5:'epever tracer 10415an mppt 100a charge controller high voltage',mppt6:'victron smartsolar mppt 250/100 charge controller high voltage 250v',pv:'solar panel 240w pv photovoltaic',pv100:'solar panel 100w pv photovoltaic',pv50:'solar panel 50w pv photovoltaic',
  mppt2:'victron smartsolar mppt 100/30 charge controller solar',mppt3:'epever tracer 4210an mppt 40a charge controller solar',pwm:'renogy wanderer pwm 30a charge controller solar',
  inv300:'inverter 300w modified sine 12v',inv800:'victron phoenix 12/800 inverter pure sine 12v',inv2000:'renogy 2000w pure sine inverter 12v'});
@@ -2181,6 +2197,9 @@ const _anQ=analyze;analyze=function(){const o=_anQ();if(!o)return o;
   if(running&&R.bs)Object.values(R.bs).forEach(b=>{if(b.b.length&&b.b.every(x=>x.s.soc<=LVD))o.push({sev:'warn',msg:'Battery is empty – low-voltage cutoff active.',fix:'Add sun, more panels, or reduce the load. The inverter restarts after the battery recovers.',tg:b.b.map(c=>({k:'c',id:c.id}))})})}catch(e){}
  return o};
 ACT.solar=solarAnalysis;pal(true);
+
+/* examples use the controllers / inverters that are still in the parts list */
+{const CM={mppt:'mppt5',mppt2:'mppt5',mppt3:'mppt5',mppt4:'mppt5',pwm:'mppt5',inv:'inv2000',inv300:'inv2000',inv800:'inv2000'};Object.values(EX).forEach(e=>{if(e&&e.p)e.p.forEach(q=>{q[0]=CM[q[0]]||q[0]})})}
 /* ---------- Loose cables + MC4 male/female plugs on wires ---------- */
 let LOOSE=true;try{LOOSE=localStorage.getItem('hes_loose')!=='0'}catch(e){}
 /* which terminals are MC4 connectors: panel + is a female socket, panel − is a male pin; Y-branch inputs/outputs likewise */
