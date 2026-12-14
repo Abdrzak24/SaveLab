@@ -492,10 +492,10 @@ function mmRead(c,r){const m=c.s.m,a=c.id+':A',b=c.id+':B',fm=v=>(v>=100?v.toFix
 /* ---------- state ---------- */
 let comps=[],wires=[],sel=null,selW=null,nid=1,view={x:30,y:30,z:1},grid=true,moveOn=true,gmode='real',wk='L',running=false,undo=[],redo=[],cnt=0,acts=[],chk=[],mkr=null;
 let shapes=[],selS=null;
-function shapesSVG(){const esc=v=>String(v).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');return '<g id="shl">'+shapes.map(o=>{const on=selS==o.id,c=o.c||'#3b82f6',b=o.k=='circ'?`<ellipse cx="${o.x+o.w/2}" cy="${o.y+o.h/2}" rx="${o.w/2}" ry="${o.h/2}"`:`<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="10"`;return `<g data-sh="${o.id}">${b} fill="${c}" fill-opacity="${o.dr?.34:.16}" stroke="${c}" stroke-width="${on?4:2.5}"${on?'':' stroke-dasharray="10 6"'}/>`+(o.t?`<text x="${o.x+o.w/2}" y="${o.k=='circ'?o.y+o.h/2+6:o.y+24}" text-anchor="middle" style="font:700 16px sans-serif;fill:${c}" pointer-events="none">${esc(o.t)}</text>`:'')+''+'</g>'}).join('')+'</g>'}
+function shapesSVG(){const esc=v=>String(v).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');return '<g id="shl">'+shapes.map(o=>{const on=selS==o.id,c=o.c||'#3b82f6',b=o.k=='circ'?`<ellipse cx="${o.x+o.w/2}" cy="${o.y+o.h/2}" rx="${o.w/2}" ry="${o.h/2}"`:`<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="10"`;return `<g data-sh="${o.id}">${b} fill="${c}" fill-opacity="${o.dr?.34:.16}" stroke="${c}" stroke-width="${on?4:2.5}"${on?'':' stroke-dasharray="10 6"'}/>`+(o.t?`<text x="${o.x+o.w/2}" y="${o.k=='circ'?o.y+o.h/2+6:o.y+24}" text-anchor="middle" style="font:700 16px sans-serif;fill:${c}" pointer-events="none">${esc(o.t)}</text>`:'')+(o.lk?shLock(o):'')+'</g>'}).join('')+'</g>'}
 function shHandles(o,c){const hs=Math.min(40,Math.max(12,16/(view.z||1))),X=[o.x,o.x+o.w/2,o.x+o.w],Y=[o.y,o.y+o.h/2,o.y+o.h];
  return [['nw',0,0,'nwse'],['n',1,0,'ns'],['ne',2,0,'nesw'],['e',2,1,'ew'],['se',2,2,'nwse'],['s',1,2,'ns'],['sw',0,2,'nesw'],['w',0,1,'ew']].map(([n,i,j,cu])=>`<rect x="${X[i]-hs/2}" y="${Y[j]-hs/2}" width="${hs}" height="${hs}" rx="3" fill="#fff" stroke="${c}" stroke-width="2.5" pointer-events="none"/><rect data-rs="${o.id}" data-hd="${n}" x="${X[i]-hs}" y="${Y[j]-hs}" width="${hs*2}" height="${hs*2}" fill="transparent" style="cursor:${cu}-resize"/>`).join('')}
-function shTop(){const o=moveOn&&shapes.find(q=>q.id==selS);return o?'<g id="shh">'+shHandles(o,o.c||'#3b82f6')+'</g>':''}
+function shTop(){const o=moveOn&&shapes.find(q=>q.id==selS&&!q.lk);return o?'<g id="shh">'+shHandles(o,o.c||'#3b82f6')+'</g>':''}
 function shResize(o,d,dx,dy){const hd=d.hd||'se',M=40;let x=d.ox,y=d.oy,w=d.ow,h=d.oh;
  if(hd.includes('e'))w=d.ow+dx;if(hd.includes('w')){w=d.ow-dx;x=d.ox+dx}
  if(hd.includes('s'))h=d.oh+dy;if(hd.includes('n')){h=d.oh-dy;y=d.oy+dy}
@@ -513,7 +513,7 @@ const SN=v=>grid?Math.round(v/15)*15:Math.round(v);
 function log(m){const l=$('#log');l.innerHTML=`<div>${new Date().toTimeString().slice(0,8)} ${m}</div>`+l.innerHTML;while(l.children.length>30)l.lastChild.remove()}
 /* ---------- simulation ---------- */
 function links(c){const s=c.s,m=MP[c.type];if(m){const pl=Array.from({length:m.n},(_,i)=>['A'+(i+1),'B'+(i+1)]);if(m.kind=='fu')return pl.filter((_,i)=>!s.bl[i]);if(m.kind=='ov')return(s.__o?[]:pl).concat(s.tr?[['O1','O2']]:[['N1','N2']]);return s.on?pl:[]}switch(c.type){
- case'mm':return s.m=='A'?[['A','B']]:[];case'tup':case'tdn':return[['PE','SE']];case'jb':return[['L1','L2'],['N1','N2'],['E1','E2']];case'dimmer':return(DIMSKIP===c.id||s.lvl<=0)?[]:[['A','B']];case'cos':return s.pos?[['L2','LO'],['N2','NO']]:[['L1','LO'],['N1','NO']];case'bmon':return[['A','B']];case'dcdc':return[['IM','OM']];case'sw1':case'timer':return s.on?[['A','B']]:[];case'sw2g':case'sw3g':case'sw4g':return(s.g||[s.a|0,s.b|0]).map((v,i)=>v&&['IN','O'+(i+1)]).filter(Boolean);case'relay':return s.on?[['K1','K2']]:[];case'mc4p':case'mc4m':return[['A','B'],['A','C']];case'mppt':case'mppt2':case'mppt3':case'mppt4':case'mppt5':case'mppt6':case'pwm':return[['PM','BM']];case'dciso':return s.on?[['PI','PO'],['MI','MO']]:[];
+ case'mm':return s.m=='A'?[['A','B']]:[];case'tup':case'tdn':return[['PE','SE']];case'jb':return[['L1','L2'],['N1','N2'],['E1','E2']];case'dimmer':return(DIMSKIP===c.id||s.lvl<=0)?[]:[['A','B']];case'fanreg':return(DIMSKIP===c.id||s.spd<=0)?[]:[['A','B']];case'cos':return s.pos?[['L2','LO'],['N2','NO']]:[['L1','LO'],['N1','NO']];case'bmon':return[['A','B']];case'dcdc':return[['IM','OM']];case'sw1':case'timer':return s.on?[['A','B']]:[];case'sw2g':case'sw3g':case'sw4g':return(s.g||[s.a|0,s.b|0]).map((v,i)=>v&&['IN','O'+(i+1)]).filter(Boolean);case'relay':return s.on?[['K1','K2']]:[];case'mc4p':case'mc4m':return[['A','B'],['A','C']];case'mppt':case'mppt2':case'mppt3':case'mppt4':case'mppt5':case'mppt6':case'pwm':return[['PM','BM']];case'dciso':return s.on?[['PI','PO'],['MI','MO']]:[];
  case'sw2':return[['C',s.pos?'L2':'L1']];case'swi':return s.pos?[['A1','B2'],['A2','B1']]:[['A1','B1'],['A2','B2']];
  case'mcb':return s.on?[['A','B']]:[];case'fuse':return s.blown?[]:[['A','B']];
  case'rcd':case'rcbo':case'iso':case'cb':return s.on?[['LI','LO'],['NI','NO']]:[];case'meter':return[['LI','LO'],['NI','NO']];case'nbar':case'ebar':return[['A','B'],['A','C'],['A','D']];case'pb':return s.on?[['A','B']]:[];
@@ -850,9 +850,10 @@ const pvNet=(r,n)=>!!(r.pvr&&r.pvr.pot&&(n in r.pvr.pot)),
  pvCur=r=>r.pvr?r.pvr.ctl.reduce((a,i)=>a+(i.Pout>0?i.I:0),0)+r.pvr.dir.reduce((a,d)=>a+d.I,0):0,
  dcV=(r,n)=>{for(const[k,b]of Object.entries(r.bs))if(k.split('|').includes(n))return b.V||12;return 12};
 /* dimmer: lamps / LEDs behind a closed dimmer get level % of their power */
-function dimSetup(){DIMM={n:[]};comps.forEach(c=>{if(c.type=='dimmer'&&c.s.lvl>0&&c.s.lvl<100){DIMSKIP=c.id;let f2;try{f2=build()}finally{DIMSKIP=null}DIMM.n.push({c,f2,na:f2(c.id+':A'),nb:f2(c.id+':B')})}});return 0}
-function dimF(d,mark){if(!DIMM.n||!DIMM.n.length||(d.type!='lamp'&&d.type!='led'))return 1;let k=1;
- DIMM.n.forEach(x=>{if(x.na==x.nb)return;const a=x.f2(d.id+':A'),b=x.f2(d.id+':B');if(a==x.nb||b==x.nb)k*=x.c.s.lvl/100});if(mark)d.dim=Math.round(k*100);return k}
+const FANF=[0,.25,.4,.6,.8,1];
+function dimSetup(){DIMM={n:[]};comps.forEach(c=>{const dm=c.type=='dimmer'&&c.s.lvl>0&&c.s.lvl<100,fr=c.type=='fanreg'&&c.s.spd>0&&c.s.spd<5;if(dm||fr){DIMSKIP=c.id;let f2;try{f2=build()}finally{DIMSKIP=null}DIMM.n.push({c,f2,na:f2(c.id+':A'),nb:f2(c.id+':B'),types:dm?['lamp','led']:['fan'],k:dm?c.s.lvl/100:FANF[c.s.spd]})}});return 0}
+function dimF(d,mark){if(!DIMM.n||!DIMM.n.length)return 1;let k=1;
+ DIMM.n.forEach(x=>{if(!x.types.includes(d.type)||x.na==x.nb)return;const a=x.f2(d.id+':A'),b=x.f2(d.id+':B');if(a==x.nb||b==x.nb)k*=x.k});if(mark)d.dim=Math.round(k*100);return k}
 
 /* ---------- parts ---------- */
 TY.batt24={...TY.batt,n:'Battery 24 V 200 Ah',s:{soc:80,off:0}};ART.batt24=ART.batt;ACTS.batt24=ACTS.batt;NOCLICK.batt24=1;TY.batt.n='Battery 12 V 200 Ah';
@@ -993,6 +994,15 @@ function ammeter(r,pr,na,nb,both){
 
 /* label position: on a rotated solar panel the name goes on the side away from the cables */
 function lblPos(c,eh){const k=CSC(c);if(isPV(c)){if(c.rot==1)return[c.x,c.y-30*k-8];if(c.rot==3)return[c.x,c.y+30*k+16]}return[c.x,c.y+eh*k/2+14]}
+
+/* ceiling fan switch: a 5-speed regulator in the live wire of a ceiling fan */
+TY.fanreg={...TY.sw1,n:'Ceiling Fan Switch',s:{spd:5},
+ sch:c=>P('M-40 0H-14M14 0H40')+`<circle class="s" r="14"/><text class="lb" y="4" style="font-size:11px">${c.s.spd||'0'}</text><text class="lb" y="28" style="font-size:8px">FAN</text>`,
+ real:c=>{const sp=c.s.spd|0,a=(sp?(-135+(sp-1)*67.5):-160)*Math.PI/180;let t='';for(let i=1;i<=5;i++){const an=(-135+(i-1)*67.5)*Math.PI/180;t+=`<circle cx="${(19*Math.sin(an)).toFixed(1)}" cy="${(-19*Math.cos(an)).toFixed(1)}" r="${i==sp?2.6:1.7}" fill="${i==sp?'#16a34a':'#6b7280'}"/>`}
+  return`<rect x="-26" y="-26" width="52" height="52" rx="7" fill="#f3efe6" stroke="#9ca3af" stroke-width="2"/>${t}<circle r="12" fill="#e5e7eb" stroke="#6b7280" stroke-width="2"/><path d="M0 0L${(10*Math.sin(a)).toFixed(1)} ${(-10*Math.cos(a)).toFixed(1)}" stroke="#111827" stroke-width="3" stroke-linecap="round"/><text class="lb" y="23.5" style="font-size:6.5px">FAN · ${sp?sp:'OFF'}</text>`}};
+ACTS.fanreg=c=>[0,1,2,3,4,5].map(v=>[(c.s.spd==v?'✓ ':'')+(v?'Speed '+v:'Off'),c=>{c.s.spd=v}]);NOCLICK.fanreg=1;
+/* shape lock icon */
+const shLock=o=>`<g transform="translate(${o.x+o.w-26} ${o.y+6}) scale(.85)" pointer-events="none" style="color:${o.c||'#3b82f6'}"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" fill="currentColor" fill-opacity=".25" stroke="currentColor" stroke-width="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
 
 /* ---------- v10: 3-phase parts + note ---------- */
 const PV3=()=>SUP.v==230?400:208;
@@ -1167,7 +1177,7 @@ function after(){sim();render();ui();mkUI();pal(false);clearTimeout(svT);svT=set
 addEventListener('pagehide',()=>{if(svT)saveNow()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden'&&svT)saveNow()});
 let palKey='';
 function pal(full=true){const P=$('#pal');
- if(full||!P.children.length){const G=[['Sources',['src','src3','gen']],['Transformers',['tup','tdn']],['Instruments',['mm']],['Loads',['lamp','led','tube','fan','motor','motor3','heater','bell']],['Appliances',['ac','fridge','tv','washer','microwave','kettle','iron','pump','pc','oven','iphone']],['Switches',['sw1','sw2','sw2g','sw3g','sw4g','swi','pb','timer','relay','dimmer','cos']],['Sockets',['sock']],['Protection',['iso','mcb','mcb2','mcb3','mcb4','mcbk1','mcbk2','cb','mccb','mpcb','rcd','rcd2','rcd3','rcd4','rcbo','fuse','fuse2','fuse3','fuse4','disc3','disc4','ovl','ovl2']],['Distribution',['db','jb','meter','nbar','ebar']],['DC & Solar',['pv','pv100','pv50','mc4p','mc4m','batt','batt24','dcsrc','mppt5','mppt6','inv2000','inv24','dcdc','bmon','dciso','dclamp','dcfan','usb','dcpump','dcfridge']],['Passive',['res','cap','diode']],['Annotations',['note']]];
+ if(full||!P.children.length){const G=[['Sources',['src','src3','gen']],['Transformers',['tup','tdn']],['Instruments',['mm']],['Loads',['lamp','led','tube','fan','motor','motor3','heater','bell']],['Appliances',['ac','fridge','tv','washer','microwave','kettle','iron','pump','pc','oven','iphone']],['Switches',['sw1','sw2','sw2g','sw3g','sw4g','swi','pb','timer','relay','dimmer','fanreg','cos']],['Sockets',['sock']],['Protection',['iso','mcb','mcb2','mcb3','mcb4','mcbk1','mcbk2','cb','mccb','mpcb','rcd','rcd2','rcd3','rcd4','rcbo','fuse','fuse2','fuse3','fuse4','disc3','disc4','ovl','ovl2']],['Distribution',['db','jb','meter','nbar','ebar']],['DC & Solar',['pv','pv100','pv50','mc4p','mc4m','batt','batt24','dcsrc','mppt5','mppt6','inv2000','inv24','dcdc','bmon','dciso','dclamp','dcfan','usb','dcpump','dcfridge']],['Passive',['res','cap','diode']],['Annotations',['note']]];
   P.innerHTML=G.map(([g,l])=>`<h3 style="grid-column:1/-1">${g}</h3>`+l.filter(t=>TY[t]).map(t=>`<button class="pi" data-g="${g}" data-ty="${t}" title="${TY[t].n}"><svg viewBox="-54 -54 108 108" data-ic="${t}"></svg>${TY[t].n}</button>`).join('')).join('')+`<h3 style="grid-column:1/-1">Wires</h3>`+[['L','Live','#c0392b'],['N','Neutral','#2563eb'],['E','Earth','#16a34a']].map(([k,n,col])=>`<button class="pi" data-g="Wires" data-wk="${k}"><svg viewBox="-54 -20 108 40"><path d="M-44 0H44" stroke="${col}" stroke-width="6"/>${k=='E'?'<path d="M-44 0H44" stroke="#facc15" stroke-width="6" stroke-dasharray="8 8"/>':''}</svg>${n}</button>`).join('');palFilter();palMark()}
  const pk=gmode+'|'+P.children.length;if(!full&&pk==palKey)return;palKey=pk;
  P.querySelectorAll('[data-ic]').forEach(s=>{const t=s.dataset.ic,c={type:t,s:clone(TY[t].s),rot:0};s.innerHTML=(gmode!='sch'&&ART[t])?`<g transform="scale(${ART[t].z})">${artOf(c)}</g>`:body(c,gmode=='sch'?'sch':'real');
@@ -1179,7 +1189,7 @@ let _lt=null;
 function lockToast(m){let t=document.getElementById('lkt');if(!t){t=document.createElement('div');t.id='lkt';t.setAttribute('role','status');document.body.appendChild(t)}t.textContent=m;t.classList.add('show');clearTimeout(_lt);_lt=setTimeout(()=>t.classList.remove('show'),3400);log(m)}
 function lockSay(w){lockToast('🔒 View-only lock is on – unlock it to '+w+'. You can still press Run, flip switches and trip breakers.')}
 function del(){if(!moveOn)return lockSay('delete anything');if(sel){push();comps=comps.filter(c=>c.id!=sel);wires=wires.filter(w=>!w.a.startsWith(sel+':')&&!w.b.startsWith(sel+':'));sel=null}else if(selW){push();wires=wires.filter(w=>w.id!=selW);selW=null}else return;after()}
-function zoomAt(cx,cy,f){const r=$('#svg').getBoundingClientRect(),sx=cx-r.left,sy=cy-r.top,nz=Math.min(3,Math.max(.3,view.z*f));view.x=sx-(sx-view.x)*nz/view.z;view.y=sy-(sy-view.y)*nz/view.z;view.z=nz;applyView()}
+function zoomAt(cx,cy,f){const r=$('#svg').getBoundingClientRect(),sx=cx-r.left,sy=cy-r.top,nz=Math.min(4,Math.max(.04,view.z*f));view.x=sx-(sx-view.x)*nz/view.z;view.y=sy-(sy-view.y)*nz/view.z;view.z=nz;applyView()}
 function nearTerm(e,px,ex){const[wx,wy]=wpt(e),r=px/view.z;let best=null,bd=r;comps.forEach(c=>Object.keys(TY[c.type].t).forEach(n=>{const id=c.id+':'+n;if(id==ex||(ex&&id.split(':')[0]==ex.split(':')[0]))return;const[x,y]=tpos(id),d=Math.hypot(x-wx,y-wy);if(d<bd){bd=d;best=id}}));return best}
 const TH0=COARSE?22:14,TH1=COARSE?42:26;
 const wpt=e=>{const r=$('#svg').getBoundingClientRect();return[(e.clientX-r.left-view.x)/view.z,(e.clientY-r.top-view.y)/view.z]};
@@ -1380,7 +1390,7 @@ function focusMk(){if(!mkr)return;const its=mkr.all?chk:[chk[mkr.i]],pts=[];
   else pts.push(tpos(t.id))}catch(e){}}));
  if(!pts.length)return;const r=$('#svg').getBoundingClientRect(),bh=$('#pbar').offsetHeight+16,aw=r.width,ah=Math.max(120,r.height-bh),
   x0=Math.min(...pts.map(p=>p[0]))-40,x1=Math.max(...pts.map(p=>p[0]))+40,y0=Math.min(...pts.map(p=>p[1]))-40,y1=Math.max(...pts.map(p=>p[1]))+40;
- const z=Math.max(.3,Math.min(view.z,aw/(x1-x0),ah/(y1-y0)));view.z=z;view.x=aw/2-z*(x0+x1)/2;view.y=ah/2-z*(y0+y1)/2;applyView()}
+ const z=Math.max(.04,Math.min(view.z,aw/(x1-x0),ah/(y1-y0)));view.z=z;view.x=aw/2-z*(x0+x1)/2;view.y=ah/2-z*(y0+y1)/2;applyView()}
 $('#pbar').onclick=e=>{const b=e.target.closest('[data-pb]');if(!b)return;const a=b.dataset.pb,n=chk.length;
  if(a=='x'){mkr=null;mkUI();render()}else if(a=='list')check();
  else if(mkr){mkr={i:(mkr.i+(a=='next'?1:n-1))%n,all:0};mkUI();render();focusMk()}};
@@ -1649,7 +1659,7 @@ svg.onpointermove=function(e){
   if(shd.kind!='rect'){const m=Math.max(Math.abs(dx),Math.abs(dy));dx=dx<0?-m:m;dy=dy<0?-m:m}
   const o=shapes.find(q=>q.id==shd.id);o.x=SN(Math.min(shd.wx,shd.wx+dx));o.y=SN(Math.min(shd.wy,shd.wy+dy));o.w=Math.max(10,SN(Math.abs(dx)));o.h=Math.max(10,SN(Math.abs(dy)));render();return}
  if(shd&&ptrs.has(e.pointerId)){ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});const o=shapes.find(q=>q.id==shd.id),px=e.clientX-shd.sx,py=e.clientY-shd.sy;if(!o)return;if(!shd.moved&&Math.hypot(px,py)<4)return;
-  if(!moveOn){shd.moved=1;view.x=shd.vx+px;view.y=shd.vy+py;applyView();return}
+  if(!moveOn||o.lk){shd.moved=1;view.x=shd.vx+px;view.y=shd.vy+py;applyView();return}
   if(!shd.moved){push();shd.moved=1}
   if(shd.k=='mv'){o.x=SN(shd.ox+px/view.z);o.y=SN(shd.oy+py/view.z)}else shResize(o,shd,px/view.z,py/view.z)
   render();return}
@@ -1659,12 +1669,12 @@ svg.onpointerup=svg.onpointercancel=function(e){
   if(d.k=='draw'){cancelDraw();if(d.moved){const o=shapes.find(q=>q.id==d.id);if(o){delete o.dr;o.w=Math.max(o.w,45);o.h=Math.max(o.h,45)}selS=d.id;after()}else{ui();lockToast('Nothing drawn – choose a shape, then drag across the canvas')}return}
   if(d.moved&&moveOn)after();else{render();ui()}return}
  return _pu2.call(this,e)};
-const _delS=del;del=function(){if(selS&&!sel&&!selW&&!msel.size){if(!moveOn)return lockSay('delete anything');push();shapes=shapes.filter(q=>q.id!=selS);selS=null;after();return}_delS()};ACT.del=del;
+const _delS=del;del=function(){if(selS&&!sel&&!selW&&!msel.size){if(!moveOn)return lockSay('delete anything');{const o=shapes.find(q=>q.id==selS);if(o&&o.lk)return lockToast('This shape is locked – unlock it first')}push();shapes=shapes.filter(q=>q.id!=selS);selS=null;after();return}_delS()};ACT.del=del;
 const _uiS=ui;ui=function(){_uiS();const o=!sel&&!selW&&!msel.size&&shapes.find(q=>q.id==selS);if(!o)return;const x=$('#ctx'),d=moveOn?'':' disabled',esc=v=>String(v).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
  x.innerHTML=`<b>Shape</b><input type="color" id="shc" value="${/^#[0-9a-f]{6}$/i.test(o.c)?o.c:'#3b82f6'}" title="Colour"${d}><input type="text" id="sht" placeholder="Name, e.g. Kitchen" maxlength="30" value="${esc(o.t||'')}"${d}>`+[['rect','Rectangle'],['sq','Square'],['circ','Circle']].map(([k,n])=>`<button data-sx="${k}"${o.k==k?' class="on"':''}${d}>${n}</button>`).join('')+`<button data-sx="del"${d}>Delete shape</button>`;$('#bd').disabled=!moveOn;$('#bro').disabled=true};
 $('#ctx').addEventListener('focusin',e=>{if(e.target.id=='shc'||e.target.id=='sht')push()});
 $('#ctx').addEventListener('input',e=>{const o=shapes.find(q=>q.id==selS);if(!o||!moveOn)return;if(e.target.id=='shc')o.c=e.target.value;else if(e.target.id=='sht')o.t=e.target.value;else return;render();try{localStorage.setItem('hes',snapS())}catch(x){}});
-$('#ctx').addEventListener('click',e=>{const b=e.target.closest('[data-sx]');if(!b)return;const o=shapes.find(q=>q.id==selS);if(!o)return;if(!moveOn)return lockSay('change shapes');const k=b.dataset.sx;if(k=='del')return del();push();o.k=k;if(k!='rect')o.w=o.h=Math.max(o.w,o.h);after()});
+$('#ctx').addEventListener('click',e=>{const b=e.target.closest('[data-sx]');if(!b)return;const o=shapes.find(q=>q.id==selS);if(!o)return;if(!moveOn)return lockSay('change shapes');const k=b.dataset.sx;if(k=='lock'){push();o.lk=o.lk?0:1;after();return}if(o.lk)return lockToast('This shape is locked – unlock it first');if(k=='del')return del();push();o.k=k;if(k!='rect')o.w=o.h=Math.max(o.w,o.h);after()});
 /* ---------- export: PNG / PDF ---------- */
 function saveBlob(b,n){const u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download=n;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 async function inlineImgs(root){const ims=[...root.querySelectorAll('image')];await Promise.all(ims.map(async im=>{const h=im.getAttribute('href')||im.getAttributeNS('http://www.w3.org/1999/xlink','href');if(!h||h.startsWith('data:'))return;try{const b=await (await fetch(h)).blob(),u=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});im.setAttribute('href',u)}catch(e){}}))}
@@ -2200,6 +2210,16 @@ ACT.solar=solarAnalysis;pal(true);
 
 /* examples use the controllers / inverters that are still in the parts list */
 {const CM={mppt:'mppt5',mppt2:'mppt5',mppt3:'mppt5',mppt4:'mppt5',pwm:'mppt5',inv:'inv2000',inv300:'inv2000',inv800:'inv2000'};Object.values(EX).forEach(e=>{if(e&&e.p)e.p.forEach(q=>{q[0]=CM[q[0]]||q[0]})})}
+
+Object.assign(TIPS,{fanreg:'Ceiling fan switch (speed regulator): put it in the live wire before a ceiling fan. Tap it to choose Off or speed 1 to 5. Lower speeds use less power and the fan turns slower.'});
+Object.assign(KW,{fanreg:'ceiling fan switch regulator speed controller dimmer'});
+/* ceiling fan turns slower at low speed; a locked shape gets a Lock / Unlock button */
+{const st=document.createElement('style');st.textContent='.spin{animation-duration:var(--sp,.5s)}';document.head.appendChild(st)}
+const _bodyF=body;body=function(c,m){const h=_bodyF(c,m);if(c.type=='fan'&&m!='sch'&&c.id&&c.dim!=null&&c.dim>0&&c.dim<100)return`<g style="--sp:${(.5/(c.dim/100)).toFixed(2)}s">${h}</g>`;return h};
+const _uiLk=ui;ui=function(){_uiLk();const o=!sel&&!selW&&!msel.size&&shapes.find(q=>q.id==selS);if(!o)return;const x=$('#ctx');
+ const ic=o.lk?'<path d="M7 11V7a5 5 0 0 1 9.9-1"/><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>':'<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>';
+ x.insertAdjacentHTML('afterbegin',`<button data-sx="lock"${o.lk?' class="on"':''} style="display:inline-flex;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;margin:0">${ic}</svg>${o.lk?'Unlock':'Lock'}</button>`);
+ if(o.lk)x.querySelectorAll('[data-sx]').forEach(b=>{if(b.dataset.sx!='lock')b.disabled=true})};
 /* ---------- MC4 male/female plugs on wires ---------- */
 /* which terminals are MC4 connectors: panel + is a female socket, panel − is a male pin; Y-branch inputs/outputs likewise */
 const MC4G=id=>{const[i,n]=id.split(':'),c=byId(i);if(!c)return null;
@@ -2241,5 +2261,12 @@ render();
 /* the info tip always sits above the action bar (the bar grows when a component has several actions) */
 const _stT=document.createElement('style');_stT.textContent='#tip{bottom:calc(max(66px,var(--ctxh,0px) + 26px) + env(safe-area-inset-bottom,0px))!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;border-radius:16px!important;line-height:1.3}';document.head.appendChild(_stT);
 try{new ResizeObserver(()=>document.documentElement.style.setProperty('--ctxh',($('#ctx').offsetHeight||0)+'px')).observe($('#ctx'))}catch(e){}
+/* endless grid: the grid rectangle always covers the whole visible canvas, and the grid spacing widens when you zoom far out */
+function gridSync(){const r=$('#svg').getBoundingClientRect(),z=view.z||1,m=80/z,b=$('#bgr'),p=$('#g');
+ const k=Math.max(0,Math.ceil(Math.log2(10/(15*z)))),st=15*Math.pow(2,k);
+ if(b){b.setAttribute('x',(-view.x/z-m).toFixed(1));b.setAttribute('y',(-view.y/z-m).toFixed(1));b.setAttribute('width',((r.width||2400)/z+2*m).toFixed(1));b.setAttribute('height',((r.height||1600)/z+2*m).toFixed(1))}
+ if(p){p.setAttribute('width',st);p.setAttribute('height',st);const pa=p.querySelector('path');if(pa){pa.setAttribute('d','M'+st+' 0H0V'+st);pa.setAttribute('stroke-width',Math.max(1,1/z).toFixed(2))}}}
+{const _av=applyView;applyView=function(){_av();gridSync()};const _rdG=render;render=function(){const o=_rdG.apply(this,arguments);gridSync();return o};window.addEventListener('resize',gridSync)}
+gridSync();
 </script>
 </body></html>
