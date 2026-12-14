@@ -1148,7 +1148,7 @@ function render(){LN=lanes();ROLES=null;CT={};wires.forEach(w=>{if(w.k=='S'){con
  const seg=[['defs',DEFS_STR],['bgr',`<rect id="bgr" x="-5000" y="-5000" width="10000" height="10000" fill="${grid?'url(#g)':'#fff'}"/>`],['shapes',shapesSVG()]];
  wires.forEach(w=>{seg.push(['W:'+w.id,(()=>{const d=wd(w);return`<g data-w="${w.id}"><path class="hit" d="${d}"/>`+(selW==w.id?`<path d="${d}" fill="none" stroke="#f59e0b" stroke-width="${WW(w)+5}" opacity=".5"/>`:'')+(running&&w.live?`<path d="${d}" fill="none" stroke="#fde68a" stroke-width="${WW(w)+5}" opacity=".6"/>`:'')+wMain(w,d)+(w.k=='E'?`<path d="${d}" fill="none" stroke="#facc15" stroke-width="${WW(w)}" stroke-dasharray="8 8" pointer-events="none"/>`:'')+(w.flow?`<path class="flow" d="${d}" pointer-events="none"/>`:'')+wireEnds(w,d)+'</g>'})()])});
  comps.forEach(c=>seg.push(['C:'+c.id,drawC(c)]));
- seg.push(['mks',marksSVG()],['pv','<path id="pv" fill="none" stroke="#6b7280" stroke-width="3" stroke-dasharray="4 4" pointer-events="none"/>',1],['snap','<circle id="snap" r="17" fill="rgba(6,182,212,.2)" stroke="#06b6d4" stroke-width="3" display="none" pointer-events="none"/>',1],['pvc','<g id="pvc" pointer-events="none"></g>',1],['top',shTop()]);
+ seg.push(['mks',marksSVG()],['pv','<path id="pv" fill="none" stroke="#6b7280" stroke-width="3" stroke-dasharray="4 4" pointer-events="none"/>',1],['snap','<circle id="snap" r="17" fill="rgba(6,182,212,.2)" stroke="#06b6d4" stroke-width="3" display="none" pointer-events="none"/>',1],['top',shTop()]);
  patchVP(seg);applyView()}
 let rqf=0;function rq(){if(!rqf)rqf=requestAnimationFrame(()=>{rqf=0;render()})}
 function applyView(){$('#vp').setAttribute('transform',`translate(${view.x} ${view.y}) scale(${view.z})`);$('#zl').textContent=Math.round(view.z*100)+'%'}
@@ -1230,7 +1230,7 @@ svg.onpointermove=e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e
  if(!drag)return;const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
  if(drag.k=='pan'){view.x=drag.vx+dx;view.y=drag.vy+dy;applyView()}
  else if(drag.k=='move'){if(!drag.moved&&Math.hypot(dx,dy)<4)return;if(!moveOn||!drag.arm){drag.moved=1;view.x=drag.vx+dx;view.y=drag.vy+dy;applyView();return}if(!drag.moved){push();drag.moved=1}drag.c.x=SN(drag.ox+dx/view.z);drag.c.y=SN(drag.oy+dy/view.z);rq()}
- else if(drag.k=='wire'){const[ax,ay]=tpos(drag.from),nt=nearTerm(e,TH1,drag.from),[x,y]=nt?tpos(nt):wpt(e),pv=$('#pv'),sn=$('#snap');if(pv)dragPath(drag.from,[ax,ay],[x,y],nt);if(sn){if(nt){sn.setAttribute('cx',x);sn.setAttribute('cy',y);sn.setAttribute('display','inline')}else sn.setAttribute('display','none')}}};
+ else if(drag.k=='wire'){const[ax,ay]=tpos(drag.from),nt=nearTerm(e,TH1,drag.from),[x,y]=nt?tpos(nt):wpt(e),pv=$('#pv'),sn=$('#snap');if(pv)pv.setAttribute('d',`M${ax} ${ay}L${x} ${y}`);if(sn){if(nt){sn.setAttribute('cx',x);sn.setAttribute('cy',y);sn.setAttribute('display','inline')}else sn.setAttribute('display','none')}}};
 svg.onpointerup=svg.onpointercancel=e=>{ptrs.delete(e.pointerId);pd=0;if(ptrs.size<2)gm=null;if(!drag)return;const d=drag;drag=null;
  if(d.c&&d.c.type=='pb'){d.c.s.on=0;after()}else if(d.k=='move'&&!d.moved)toggle(d.c,e);
  else if(d.k=='move'){if(moveOn&&d.arm)after();else render()}
@@ -2200,41 +2200,20 @@ ACT.solar=solarAnalysis;pal(true);
 
 /* examples use the controllers / inverters that are still in the parts list */
 {const CM={mppt:'mppt5',mppt2:'mppt5',mppt3:'mppt5',mppt4:'mppt5',pwm:'mppt5',inv:'inv2000',inv300:'inv2000',inv800:'inv2000'};Object.values(EX).forEach(e=>{if(e&&e.p)e.p.forEach(q=>{q[0]=CM[q[0]]||q[0]})})}
-/* ---------- Loose cables + MC4 male/female plugs on wires ---------- */
-let LOOSE=true;try{LOOSE=localStorage.getItem('hes_loose')!=='0'}catch(e){}
+/* ---------- MC4 male/female plugs on wires ---------- */
 /* which terminals are MC4 connectors: panel + is a female socket, panel − is a male pin; Y-branch inputs/outputs likewise */
 const MC4G=id=>{const[i,n]=id.split(':'),c=byId(i);if(!c)return null;
  if(isPV(c))return n=='P'?{male:true,pol:'+'}:{male:false,pol:'-'};
  if(c.type=='mc4p')return{male:n=='C',pol:'+'};
  if(c.type=='mc4m')return{male:n!='C',pol:'-'};
  return null};
-const hsh=id=>{let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))%97;return h};
-function loosePath(P0,P1,da,db,seed){const dx=P1[0]-P0[0],dy=P1[1]-P0[1],d=Math.hypot(dx,dy),S=Math.min(70,Math.max(20,d*.38)),sag=Math.min(120,12+d*.32)*(.85+(seed%30)/100),
- c1=[P0[0]+da[0]*S,P0[1]+da[1]*S+sag],c2=db?[P1[0]+db[0]*S,P1[1]+db[1]*S+sag]:[P1[0]-dx*.2,P1[1]+sag*.6],f=v=>v.toFixed(1);
- return`M${f(P0[0])} ${f(P0[1])}C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(P1[0])} ${f(P1[1])}`}
 const _wd0=wd;
 wd=function(w){const A=tpos(w.a),B=tpos(w.b),da=tdir(w.a),db=tdir(w.b),o=11,ga=MC4G(w.a),gb=MC4G(w.b),P0=ga?[A[0]+da[0]*o,A[1]+da[1]*o]:A,P1=gb?[B[0]+db[0]*o,B[1]+db[1]*o]:B;
- if(LOOSE)return loosePath(P0,P1,da,db,hsh(w.id));
  const pts=wpts(w,LN[w.id]||0);pts[0]=P0;pts[pts.length-1]=P1;return'M'+pts.map(t=>t.join(' ')).join('L')};
 /* the plug at each MC4 end of a wire: it has the opposite gender, so it sits right against the panel's connector */
-function wireEnds(w,d){let h=LOOSE?`<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="1.2" transform="translate(-1 -1)" pointer-events="none"/>`:'';
+function wireEnds(w,d){let h='';
  [w.a,w.b].forEach(id=>{const g=MC4G(id);if(!g)return;const A=tpos(id),dd=tdir(id),c=byId(id.split(':')[0]),ang=Math.atan2(-dd[1],-dd[0])*180/Math.PI;
   h+=`<g transform="translate(${A[0]} ${A[1]}) rotate(${ang.toFixed(1)}) scale(${CSC(c)})" pointer-events="none">${MC4(0,0,1,!g.male,g.pol)}</g>`});return h}
-/* while dragging: a loose cable with the plug on its free end */
-function dragPath(from,A,B,nt){const pv=$('#pv'),pc=$('#pvc');if(!pv)return;
- const da=tdir(from),sg=MC4G(from),db=nt?tdir(nt):null,P0=sg?[A[0]+da[0]*11,A[1]+da[1]*11]:A;let P1=B,f=null,d;
- if(sg){f=nt?[-db[0],-db[1]]:null;if(nt)P1=[B[0]+db[0]*11,B[1]+db[1]*11]}else if(nt&&MC4G(nt))P1=[B[0]+db[0]*11,B[1]+db[1]*11];
- if(LOOSE){if(sg&&!nt){const dx=B[0]-P0[0],dy=B[1]-P0[1],l=Math.hypot(dx,dy)||1;f=[dx/l,dy/l];P1=[B[0]-f[0]*11,B[1]-f[1]*11]}d=loosePath(P0,P1,da,db,7)}
- else{let pts;
-  if(nt){pts=wpts({a:from,b:nt},0);pts[0]=P0;pts[pts.length-1]=P1}
-  else{const a1=[A[0]+da[0]*24,A[1]+da[1]*24],hz=da[0]!=0,mid=hz?[a1[0],B[1]]:[B[0],a1[1]],px=hz?[B[0]-(B[0]>=mid[0]?1:-1)*0,B[1]]:[B[0],B[1]];
-   pts=[P0,a1,mid,B];if(sg){const q=pts[pts.length-2],dx=B[0]-q[0],dy=B[1]-q[1],l=Math.hypot(dx,dy)||1;f=[dx/l,dy/l];pts[pts.length-1]=[B[0]-f[0]*11,B[1]-f[1]*11]}}
-  d='M'+pts.map(t=>t.map(v=>+v.toFixed(1)).join(' ')).join('L')}
- const sol=wk=='S';let two='';
- if(sol){const c1=endCol(from)||'#6b7280',tn=nt?endCol(nt):null,c2=tn||c1;pv.setAttribute('stroke',c1);if(c1!=c2){pv.setAttribute('pathLength','100');pv.setAttribute('stroke-dasharray','50 50')}else{pv.removeAttribute('pathLength');pv.removeAttribute('stroke-dasharray')}two=c1==c2?'':`<path d="${d}" fill="none" stroke="${c2}" stroke-width="3.4" stroke-linecap="round" pathLength="100" stroke-dasharray="50 50" stroke-dashoffset="-50"/>`}
- else{pv.setAttribute('stroke',WC[wk]||'#6b7280');pv.removeAttribute('pathLength');pv.removeAttribute('stroke-dasharray')}
- pv.setAttribute('d',d);pv.setAttribute('stroke-width','3.4');
- if(pc)pc.innerHTML=two+((sg&&f)?`<g transform="translate(${B[0]} ${B[1]}) rotate(${(Math.atan2(f[1],f[0])*180/Math.PI).toFixed(1)}) scale(${CSC(byId(from.split(':')[0]))})">${MC4(0,0,1,sg.male,sg.pol)}</g>`:'')}
 /* green rings on the connectors that fit, and a message when two connectors cannot plug together */
 const _pmM=svg.onpointermove;
 svg.onpointermove=function(e){if(drag&&drag.k=='wire'&&!drag.hl){drag.hl=1;const sg=MC4G(drag.from);if(sg){document.querySelectorAll('[data-t]').forEach(el=>{const g=MC4G(el.dataset.t);if(g&&g.male!=sg.male&&el.dataset.t.split(':')[0]!=drag.from.split(':')[0])el.classList.add('mc4ok')});
@@ -2244,11 +2223,7 @@ svg.onpointerup=svg.onpointercancel=function(e){const d=drag,n0=wires.length;_pu
  if(d&&d.k=='wire'&&wires.length>n0){const w=wires[wires.length-1],a=MC4G(w.a),b=MC4G(w.b);{const pa=tpol(w.a),pb=tpol(w.b);if((w.k=='P'||w.k=='M')&&pa&&pb&&pa!=pb){w.k='S';render()}}
   if(a&&b){if(a.male==b.male)say(a.male?'Two male pins cannot plug together – use an MC4 Y-branch (+) to join two positives.':'Two female sockets cannot plug together – use an MC4 Y-branch (−) to join two negatives.',1);
    else say(a.pol!=b.pol?'Plugged in: + (male pin) into − (female socket) = a series link ✔':'Plugged in ✔')}}};
-const wsUI=()=>{[['#wsOld',!LOOSE],['#wsNew',LOOSE]].forEach(([q,on])=>{const e=$(q);if(!e)return;e.classList.toggle('on',on);e.querySelector('.wsck').style.display=on?'block':'none'})};
-const setWS=v=>{LOOSE=v;try{localStorage.setItem('hes_loose',v?'1':'0')}catch(e){}wsUI();render();say(v?'Cable style: FLEXIBLE – loose hanging cables':'Cable style: STRAIGHT – neat right-angle routes')};
-ACT.wsOld=()=>setWS(false);ACT.wsNew=()=>setWS(true);
-$('#wm').insertAdjacentHTML('beforeend','<b style="font-size:12px;color:var(--mut);margin-top:6px;letter-spacing:.04em">CABLE STYLE</b>'+'<button id="wsOld" class="wsb" data-a="wsOld"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;flex:none;margin:0"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M11 9h4a2 2 0 0 0 2-2V3"/><circle cx="9" cy="9" r="2"/><path d="M7 21v-4a2 2 0 0 1 2-2h4"/><circle cx="15" cy="15" r="2"/></svg><span style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.25"><b style="font-size:14px">Straight cable style</b><small style="font-size:11.5px;color:var(--mut);font-weight:400">Neat right-angle routes</small></span><svg class="wsck" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex:none;margin:0 0 0 auto"><path d="M20 6 9 17l-5-5"/></svg></button><button id="wsNew" class="wsb" data-a="wsNew"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;flex:none;margin:0"><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M5 17A12 12 0 0 1 17 5"/></svg><span style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.25"><b style="font-size:14px">Flexible cable style</b><small style="font-size:11.5px;color:var(--mut);font-weight:400">Loose cables like the multimeter</small></span><svg class="wsck" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex:none;margin:0 0 0 auto"><path d="M20 6 9 17l-5-5"/></svg></button>');wsUI();
-const _stM=document.createElement('style');_stM.textContent='.mc4ok{stroke:#22c55e!important;stroke-width:3!important;fill:rgba(34,197,94,.3)!important}#wm .wsb b{color:#f3f4f6}#wm .wsb small{color:#9ca3af!important}#wm .wsb svg{color:#e5e7eb}#wm .wsb{color:#f3f4f6;display:flex;align-items:center;gap:10px;text-align:left;padding:9px 12px;border:1.5px solid var(--bd,#2d3340);border-radius:12px;background:transparent;color:inherit;cursor:pointer;width:100%}#wm .wsb.on{border-color:var(--ac,#2563eb);background:rgba(37,99,235,.12)}#wm .wsb .wsck{color:#60a5fa}';document.head.appendChild(_stM);
+const _stM=document.createElement('style');_stM.textContent='.mc4ok{stroke:#22c55e!important;stroke-width:3!important;fill:rgba(34,197,94,.3)!important}';document.head.appendChild(_stM);
 Object.assign(TIPS,{pv:TIPS.pv+' Drag a wire from the − (female socket) to the next panel’s + (male pin) to make a series string.'});
 
 /* ---------- wire type buttons with Lucide icons ---------- */
