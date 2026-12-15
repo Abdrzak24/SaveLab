@@ -516,7 +516,7 @@ function links(c){const s=c.s,m=MP[c.type];if(m){const pl=Array.from({length:m.n
  case'mm':return s.m=='A'?[['A','B']]:[];case'tup':case'tdn':return[['PE','SE']];case'jb':return[['L1','L2'],['N1','N2'],['E1','E2']];case'dimmer':return(DIMSKIP===c.id||s.lvl<=0)?[]:[['A','B']];case'fanreg':return(DIMSKIP===c.id||s.spd<=0)?[]:[['A','B']];case'cos':return s.pos?[['L2','LO'],['N2','NO']]:[['L1','LO'],['N1','NO']];case'bmon':return[['A','B']];case'dcdc':return[['IM','OM']];case'sw1':case'timer':return s.on?[['A','B']]:[];case'sw2g':case'sw3g':case'sw4g':return(s.g||[s.a|0,s.b|0]).map((v,i)=>v&&['IN','O'+(i+1)]).filter(Boolean);case'relay':return s.on?[['K1','K2']]:[];case'mc4p':case'mc4m':return[['A','B'],['A','C']];case'mppt':case'mppt2':case'mppt3':case'mppt4':case'mppt5':case'mppt6':case'pwm':return[['PM','BM']];case'dciso':return s.on?[['PI','PO'],['MI','MO']]:[];
  case'sw2':return[['C',s.pos?'L2':'L1']];case'swi':return s.pos?[['A1','B2'],['A2','B1']]:[['A1','B1'],['A2','B2']];
  case'mcb':return s.on?[['A','B']]:[];case'fuse':return s.blown?[]:[['A','B']];
- case'rcd':case'rcbo':case'iso':case'cb':return s.on?[['LI','LO'],['NI','NO']]:[];case'meter':return[['LI','LO'],['NI','NO']];case'nbar':case'ebar':return[['A','B'],['A','C'],['A','D']];case'pb':return s.on?[['A','B']]:[];
+ case'rcd':case'rcbo':case'iso':case'cb':return s.on?[['LI','LO'],['NI','NO']]:[];case'meter':return[['LI','LO'],['NI','NO']];case'nbar':case'ebar':case'nbar4':case'nbar7':case'ebar4':case'ebar7':return Object.keys(TY[c.type].t).slice(1).map(n=>['A',n]);case'pb':return s.on?[['A','B']]:[];
  case'db':return[s.b[0]&&['LIN','L1'],s.b[1]&&['LIN','L2'],['NIN','N'],['EIN','E']].filter(Boolean)}return[]}
 function build(){const uf={};const f=a=>{if(uf[a]===undefined)uf[a]=a;return uf[a]===a?a:(uf[a]=f(uf[a]))};
  const u=(a,b)=>{uf[f(a)]=f(b)};wires.forEach(w=>u(w.a,w.b));
@@ -993,7 +993,7 @@ function ammeter(r,pr,na,nb,both){
  return[Math.max(0,I).toFixed(3),(dc?'DC':'AC')+(I>10?' >10A':'')]}
 
 /* label position: on a rotated solar panel the name goes on the side away from the cables */
-function lblPos(c,eh){const k=CSC(c);if(isPV(c)){if(c.rot==1)return[c.x,c.y-30*k-8];if(c.rot==3)return[c.x,c.y+30*k+16]}return[c.x,c.y+eh*k/2+14]}
+function lblPos(c,eh){const k=CSC(c);const T0=TY[c.type];if(T0&&T0.vd){let d=[0,T0.vd];for(let i=0;i<(c.rot|0);i++)d=[-d[1],d[0]];const ext=(d[0]?T0.w:T0.h)/2*k+(d[1]>0?-4:12);return[c.x-d[0]*ext-(d[0]?-d[0]*0:0),c.y-d[1]*ext+(d[1]<0?6:-2)]}if(isPV(c)){if(c.rot==1)return[c.x,c.y-30*k-8];if(c.rot==3)return[c.x,c.y+30*k+16]}return[c.x,c.y+eh*k/2+14]}
 
 /* ceiling fan switch: a 5-speed regulator in the live wire of a ceiling fan */
 TY.fanreg={...TY.sw1,n:'Ceiling Fan Switch',s:{spd:5},
@@ -1003,6 +1003,21 @@ TY.fanreg={...TY.sw1,n:'Ceiling Fan Switch',s:{spd:5},
 ACTS.fanreg=c=>[0,1,2,3,4,5].map(v=>[(c.s.spd==v?'✓ ':'')+(v?'Speed '+v:'Off'),c=>{c.s.spd=v}]);NOCLICK.fanreg=1;
 /* shape lock icon */
 const shLock=o=>`<g transform="translate(${o.x+o.w-26} ${o.y+6}) scale(.85)" pointer-events="none" style="color:${o.c||'#3b82f6'}"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" fill="currentColor" fill-opacity=".25" stroke="currentColor" stroke-width="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+
+/* neutral / earth bars: the screw terminals on the bar are the connection points (4, 5 or 7 screws) */
+delete ART.nbar;delete ART.ebar;
+function barType(k,n,nm){const sp=22,W=n*sp+16,col=k=='N'?'#3b82f6':'#16a34a',dk=k=='N'?'#1d4ed8':'#166534',t={};
+ 'ABCDEFG'.slice(0,n).split('').forEach((l,i)=>{t[l]=[-W/2+8+sp/2+i*sp,0,k]});
+ return{n:nm,w:W,h:40,lx:0,vd:1,nolead:1,s:{},t,
+  sch:c=>`<rect x="${-W/2}" y="-5" width="${W}" height="10" rx="2" fill="currentColor"/>`,
+  real:c=>`<rect x="${-W/2}" y="-15" width="${W}" height="30" rx="6" fill="${col}" stroke="${dk}" stroke-width="2"/><rect x="${-W/2+4}" y="-12" width="${W-8}" height="6" rx="3" fill="#fff" opacity=".25"/><rect x="${-W/2+6}" y="-7" width="${W-12}" height="14" rx="3" fill="#b8860b" opacity=".85"/>`}}
+TY.nbar4=barType('N',4,'Neutral Bar (4 terminals)');TY.nbar=barType('N',5,'Neutral Bar (5 terminals)');TY.nbar7=barType('N',7,'Neutral Bar (7 terminals)');
+TY.ebar4=barType('E',4,'Earth Bar (4 terminals)');TY.ebar=barType('E',5,'Earth Bar (5 terminals)');TY.ebar7=barType('E',7,'Earth Bar (7 terminals)');
+
+/* bar screws: a wired screw is copper with a coloured ring and a bright outline, an empty screw is plain grey steel */
+const barTerm=(x,y,k,w)=>{const col=KC[k]||'#6b7280',slot=`<path d="M${x-2.6} ${y+.7}L${x+2.6} ${y-.7}" stroke="${w?'#9ca3af':'#4b5563'}" stroke-width="1.3" stroke-linecap="round"/>`;
+ if(!w)return`<g pointer-events="none" opacity=".9"><circle cx="${x}" cy="${y}" r="6.3" fill="#cbd5e1" stroke="#64748b" stroke-width="1.2"/><circle cx="${x}" cy="${y}" r="3.9" fill="#94a3b8" stroke="#64748b" stroke-width=".8"/>${slot}</g>`;
+ return`<g pointer-events="none"><circle cx="${x}" cy="${y}" r="8.2" fill="none" stroke="#fff" stroke-width="1.6" opacity=".95"/><g transform="translate(${x} ${y}) scale(.7) translate(${-x} ${-y})"><circle cx="${x}" cy="${y}" r="8.6" fill="url(#tcu)" stroke="#7c2d12" stroke-width="1"/><circle cx="${x}" cy="${y}" r="7" fill="none" stroke="${col}" stroke-width="2.6"/><circle cx="${x}" cy="${y}" r="3.9" fill="#2a1a0e" stroke="#e7a25b" stroke-width=".8"/>${slot}</g></g>`};
 
 /* ---------- v10: 3-phase parts + note ---------- */
 const PV3=()=>SUP.v==230?400:208;
@@ -1112,19 +1127,19 @@ function photoArt(c){const T=TY[c.type],sd=Math.max(60,Math.min(92,Math.min(T.w,
  if(live&&on!==null){const tx='blown' in s?(s.blown?'BLOWN':'OK'):(on?'ON':'OFF');g+=`<rect x="-16" y="${h-13}" width="32" height="13" rx="6.5" fill="${on?'#16a34a':'#dc2626'}" stroke="#fff" stroke-width="1.2" pointer-events="none"/><text class="lt" y="${h-3.3}" style="font-size:8px" pointer-events="none">${tx}</text>`}
  if(live&&c.lit)g+=`<circle cx="${h-6}" cy="${-h+6}" r="3.6" fill="#22c55e" stroke="#fff" stroke-width="1.2" pointer-events="none"/>`;
  return g}
-function body(c,m){const T=TY[c.type];return m=='sch'?T.sch(c):Object.values(T.t).map(([x,y])=>tax(T,x,y)=='v'?`<path d="M${x} ${y}V${Math.sign(y)*(T.ly||T.lx)}" stroke="#6b7280" stroke-width="3"/>`:`<path d="M${x} ${y}H${Math.sign(x)*T.lx}" stroke="#6b7280" stroke-width="3"/>`).join('')+(artOf(c)||(PH[c.type]?photoArt(c):T.real(c)))}
+function body(c,m){const T=TY[c.type];return m=='sch'?T.sch(c):(T.nolead?[]:Object.values(T.t)).map(([x,y])=>tax(T,x,y)=='v'?`<path d="M${x} ${y}V${Math.sign(y)*(T.ly||T.lx)}" stroke="#6b7280" stroke-width="3"/>`:`<path d="M${x} ${y}H${Math.sign(x)*T.lx}" stroke="#6b7280" stroke-width="3"/>`).join('')+(artOf(c)||(PH[c.type]?photoArt(c):T.real(c)))}
 function drawC(c){const T=TY[c.type],m=c.mode||gmode,odd=c.rot%2,eh=odd?T.w:T.h;let h=`<g data-id="${c.id}" data-ty="${c.type}"><g transform="translate(${c.x} ${c.y}) rotate(${c.rot*90}) scale(${CSC(c)})">`;
  h+=body(c,m)+`<rect class="body" x="${-T.w/2}" y="${-T.h/2}" width="${T.w}" height="${T.h}"/>`;
  if(sel==c.id)h+=`<rect x="${-T.w/2-2}" y="${-T.h/2-2}" width="${T.w+4}" height="${T.h+4}" rx="6" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="5 4" pointer-events="none"/>`;
  h+=Object.entries(T.t).map(([n,[x,y,k]])=>{const id=c.id+':'+n,w=CT[id],hit=`<circle class="term" data-t="${id}" cx="${x}" cy="${y}" r="${TR}"/>`;
-  if(m=='sch')return `<circle cx="${x}" cy="${y}" r="${w?5:4}" fill="${w||KC[k]}" stroke="${w?'#fff':'#111'}" stroke-width="${w?1.6:1}" pointer-events="none"/>`+hit;
-  const ring=(k=='+'||k=='-')?KC[k]:(w||(k?KC[k]:''));
+  if(m=='sch')return `<circle cx="${x}" cy="${y}" r="${w?5:4}" fill="${(T.vd&&!w)?'#fff':(w||KC[k])}" stroke="${w?'#fff':'#111'}" stroke-width="${w?1.6:1}" pointer-events="none"/>`+hit;
+  const ring=(k=='+'||k=='-')?KC[k]:(w||(k?KC[k]:''));if(T.vd)return barTerm(x,y,k,w)+hit;
   return `<g pointer-events="none" transform="translate(${x} ${y}) scale(.7) translate(${-x} ${-y})"><circle cx="${x}" cy="${y}" r="8.6" fill="url(#tcu)" stroke="#7c2d12" stroke-width="1"/>${ring?`<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="${ring}" stroke-width="2.6"/>`:''}<circle cx="${x}" cy="${y}" r="3.9" fill="#2a1a0e" stroke="#e7a25b" stroke-width=".8"/><path d="M${x-2.8} ${y+.8}L${x+2.8} ${y-.8}" stroke="#9ca3af" stroke-width="1.1"/></g>`+hit}).join('')+'</g>';
  h+=`<text class="lb" x="${lblPos(c,eh)[0]}" y="${lblPos(c,eh)[1]}">${c.type=='note'?'':T.n}${c.s.rate?' '+c.s.rate+'A':''}${c.s.dead?' ✖':''}${c.s.sh?' ◐':''}${c.dim!=null&&c.dim<100?' ◔'+c.dim+'%':''}${c.s.fault&&CC[c.type]?' ⚠':''}${c.s.leak?' ⚡':''}${c.low?' ↓V':''}</text>`;
  if(m=='hyb'){const bh=.6*(T.h+10);h+=`<g transform="translate(${c.x} ${c.y-eh*CSC(c)/2-bh/2-3}) scale(.6)" pointer-events="none" style="color:#111"><rect x="-50" y="${-(T.h+10)/2}" width="100" height="${T.h+10}" rx="8" fill="#fff" stroke="#9ca3af" stroke-width="2"/>${T.sch(c)}</g>`}
  return h+'</g>'}
 const tax=(T,x,y)=>Math.abs(x)/(T.w/2)>=Math.abs(y)/(T.h/2)?'h':'v';
-function tdir(s){const[i,n]=s.split(':'),c=byId(i),T=TY[c.type],[x,y]=T.t[n];let d=tax(T,x,y)=='h'?[Math.sign(x)||1,0]:[0,Math.sign(y)||1];for(let k=0;k<c.rot;k++)d=[-d[1],d[0]];return d}
+function tdir(s){const[i,n]=s.split(':'),c=byId(i),T=TY[c.type],[x,y]=T.t[n];let d=T.vd?[0,T.vd]:tax(T,x,y)=='h'?[Math.sign(x)||1,0]:[0,Math.sign(y)||1];for(let k=0;k<c.rot;k++)d=[-d[1],d[0]];return d}
 function wpts(w,ln){const A=tpos(w.a),B=tpos(w.b),da=tdir(w.a),db=tdir(w.b),S=24,
  a1=[A[0]+da[0]*S,A[1]+da[1]*S],b1=[B[0]+db[0]*S,B[1]+db[1]*S],p=da[0]?0:1,q=1-p,pt=(u,v)=>p==0?[u,v]:[v,u];let pts;
  if(db[p]!=0){const ds=da[p];let m=(a1[p]+b1[p])/2+ln;const ok=(d,a)=>d[p]>0?m>=a[p]-.5:m<=a[p]+.5;
@@ -1177,7 +1192,7 @@ function after(){sim();render();ui();mkUI();pal(false);clearTimeout(svT);svT=set
 addEventListener('pagehide',()=>{if(svT)saveNow()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden'&&svT)saveNow()});
 let palKey='';
 function pal(full=true){const P=$('#pal');
- if(full||!P.children.length){const G=[['Sources',['src','src3','gen']],['Transformers',['tup','tdn']],['Instruments',['mm']],['Loads',['lamp','led','tube','fan','motor','motor3','heater','bell']],['Appliances',['ac','fridge','tv','washer','microwave','kettle','iron','pump','pc','oven','iphone']],['Switches',['sw1','sw2','sw2g','sw3g','sw4g','swi','pb','timer','relay','dimmer','fanreg','cos']],['Sockets',['sock']],['Protection',['iso','mcb','mcb2','mcb3','mcb4','mcbk1','mcbk2','cb','mccb','mpcb','rcd','rcd2','rcd3','rcd4','rcbo','fuse','fuse2','fuse3','fuse4','disc3','disc4','ovl','ovl2']],['Distribution',['db','jb','meter','nbar','ebar']],['DC & Solar',['pv','pv100','pv50','mc4p','mc4m','batt','batt24','dcsrc','mppt5','mppt6','inv2000','inv24','dcdc','bmon','dciso','dclamp','dcfan','usb','dcpump','dcfridge']],['Passive',['res','cap','diode']],['Annotations',['note']]];
+ if(full||!P.children.length){const G=[['Sources',['src','src3','gen']],['Transformers',['tup','tdn']],['Instruments',['mm']],['Loads',['lamp','led','tube','fan','motor','motor3','heater','bell']],['Appliances',['ac','fridge','tv','washer','microwave','kettle','iron','pump','pc','oven','iphone']],['Switches',['sw1','sw2','sw2g','sw3g','sw4g','swi','pb','timer','relay','dimmer','fanreg','cos']],['Sockets',['sock']],['Protection',['iso','mcb','mcb2','mcb3','mcb4','mcbk1','mcbk2','cb','mccb','mpcb','rcd','rcd2','rcd3','rcd4','rcbo','fuse','fuse2','fuse3','fuse4','disc3','disc4','ovl','ovl2']],['Distribution',['db','jb','meter','nbar4','nbar','nbar7','ebar4','ebar','ebar7']],['DC & Solar',['pv','pv100','pv50','mc4p','mc4m','batt','batt24','dcsrc','mppt5','mppt6','inv2000','inv24','dcdc','bmon','dciso','dclamp','dcfan','usb','dcpump','dcfridge']],['Passive',['res','cap','diode']],['Annotations',['note']]];
   P.innerHTML=G.map(([g,l])=>`<h3 style="grid-column:1/-1">${g}</h3>`+l.filter(t=>TY[t]).map(t=>`<button class="pi" data-g="${g}" data-ty="${t}" title="${TY[t].n}"><svg viewBox="-54 -54 108 108" data-ic="${t}"></svg>${TY[t].n}</button>`).join('')).join('')+`<h3 style="grid-column:1/-1">Wires</h3>`+[['L','Live','#c0392b'],['N','Neutral','#2563eb'],['E','Earth','#16a34a']].map(([k,n,col])=>`<button class="pi" data-g="Wires" data-wk="${k}"><svg viewBox="-54 -20 108 40"><path d="M-44 0H44" stroke="${col}" stroke-width="6"/>${k=='E'?'<path d="M-44 0H44" stroke="#facc15" stroke-width="6" stroke-dasharray="8 8"/>':''}</svg>${n}</button>`).join('');palFilter();palMark()}
  const pk=gmode+'|'+P.children.length;if(!full&&pk==palKey)return;palKey=pk;
  P.querySelectorAll('[data-ic]').forEach(s=>{const t=s.dataset.ic,c={type:t,s:clone(TY[t].s),rot:0};s.innerHTML=(gmode!='sch'&&ART[t])?`<g transform="scale(${ART[t].z})">${artOf(c)}</g>`:body(c,gmode=='sch'?'sch':'real');
@@ -1264,7 +1279,7 @@ function analyze(){const s=comps.find(c=>['src','src3','gen'].includes(c.type)||
  if(nL==nE)add('err','Live is connected to earth.','Remove or re-route one of the marked wires so live is not joined to earth. Earth wires (green/yellow) must only go to earth terminals, never to a live wire or a switch.',path(LK,'E'));
  const wd=new Set();wires.forEach(w=>{wd.add(w.a);wd.add(w.b)});
  comps.forEach(c=>{if(c.type=='src'||c.type=='src3'||c.type=='gen')return;const un=Object.keys(TY[c.type].t).filter(n=>!wd.has(c.id+':'+n)&&!(TRN2[c.type]&&(n=='PE'||n=='SE')));
-  if(un.length&&!['nbar','ebar','jb','db'].includes(c.type))add('warn',TY[c.type].n+': unconnected terminal(s) '+un.join(', ')+'.','Draw a wire from each marked terminal to where it belongs (live side, neutral side, or DC + / −). If you do not need this part, select it and delete it.',[C(c.id),...un.map(n=>T(c.id+':'+n))]);
+  if(un.length&&!['nbar','ebar','nbar4','nbar7','ebar4','ebar7','jb','db'].includes(c.type))add('warn',TY[c.type].n+': unconnected terminal(s) '+un.join(', ')+'.','Draw a wire from each marked terminal to where it belongs (live side, neutral side, or DC + / −). If you do not need this part, select it and delete it.',[C(c.id),...un.map(n=>T(c.id+':'+n))]);
   if(c.type=='sock'&&!wd.has(c.id+':E'))add('err','Socket has no earth connection.','Connect a green earth wire from the socket’s E terminal to the source’s E terminal (or to an earth bar).',[C(c.id),T(c.id+':E')]);
   if(['sw1','sw2','swi','pb','timer','sw2g','sw3g','sw4g'].includes(c.type)&&Object.keys(TY[c.type].t).some(n=>f(c.id+':'+n)==nN))add('err',TY[c.type].n+' is on the neutral – switches must break the live.','Move the switch into the live (red) wire, between the source and the load. The neutral wire should go straight from the source to the load.',[C(c.id)])});
  wires.forEach(w=>{const n=f(w.a),e=n==nL?'L':n==nN?'N':n==nE?'E':null;if(e&&w.k!=e)add('warn','A '+WN[e]+' wire is drawn with the '+(WN[w.k]||w.k)+' colour.','Pick the correct wire colour in the toolbar (L red, N blue, E green), draw the wire again, then delete the wrongly coloured one.',[{k:'w',id:w.id}])});
@@ -2220,6 +2235,9 @@ const _uiLk=ui;ui=function(){_uiLk();const o=!sel&&!selW&&!msel.size&&shapes.fin
  const ic=o.lk?'<path d="M7 11V7a5 5 0 0 1 9.9-1"/><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>':'<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>';
  x.insertAdjacentHTML('afterbegin',`<button data-sx="lock"${o.lk?' class="on"':''} style="display:inline-flex;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;margin:0">${ic}</svg>${o.lk?'Unlock':'Lock'}</button>`);
  if(o.lk)x.querySelectorAll('[data-sx]').forEach(b=>{if(b.dataset.sx!='lock')b.disabled=true})};
+
+Object.assign(TIPS,{nbar4:'Neutral bar with 4 screw terminals. Every screw is connected to the others. Wires leave downwards (rotate the bar to change that).',nbar:'Neutral bar with 5 screw terminals. Every screw is connected to the others.',nbar7:'Neutral bar with 7 screw terminals. Every screw is connected to the others.',ebar4:'Earth bar with 4 screw terminals. Every screw is connected to the others.',ebar:'Earth bar with 5 screw terminals. Every screw is connected to the others.',ebar7:'Earth bar with 7 screw terminals. Every screw is connected to the others.'});
+Object.assign(KW,{nbar4:'neutral bus busbar 4',nbar7:'neutral bus busbar 7',ebar4:'earth ground bus busbar 4',ebar7:'earth ground bus busbar 7'});
 /* ---------- MC4 male/female plugs on wires ---------- */
 /* which terminals are MC4 connectors: panel + is a female socket, panel − is a male pin; Y-branch inputs/outputs likewise */
 const MC4G=id=>{const[i,n]=id.split(':'),c=byId(i);if(!c)return null;
